@@ -53,8 +53,6 @@ body {
   margin: 0;
   padding: 0;
   background-color: var(--bg);
-  background-image: var(--bg-radial);
-  background-attachment: fixed;
   color: var(--text-primary);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
   font-size: 15px;
@@ -63,6 +61,65 @@ body {
   overscroll-behavior-y: contain;
   touch-action: manipulation;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Dynamic Interactive Background (60fps GPU-accelerated) */
+.bg-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.bg-mesh {
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(16, 185, 129, 0.16) 0%, transparent 42%),
+    radial-gradient(circle at 84% 28%, rgba(6, 182, 212, 0.13) 0%, transparent 45%),
+    radial-gradient(circle at 50% 85%, rgba(59, 130, 246, 0.09) 0%, transparent 48%);
+  animation: meshDrift 18s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+  transition: opacity 0.4s ease;
+}
+
+.bg-fx.is-active .bg-mesh {
+  opacity: 1.15;
+}
+
+.bg-fx.is-resting .bg-mesh {
+  background:
+    radial-gradient(circle at 18% 12%, rgba(6, 182, 212, 0.22) 0%, transparent 44%),
+    radial-gradient(circle at 84% 28%, rgba(16, 185, 129, 0.18) 0%, transparent 46%),
+    radial-gradient(circle at 50% 85%, rgba(59, 130, 246, 0.14) 0%, transparent 50%);
+}
+
+@keyframes meshDrift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-2%, 2.5%, 0) scale(1.04); }
+}
+
+.bg-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: radial-gradient(circle at 50% 35%, black 35%, transparent 90%);
+  -webkit-mask-image: radial-gradient(circle at 50% 35%, black 35%, transparent 90%);
+}
+
+.bg-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.app-shell {
+  z-index: 1;
 }
 
 button,

@@ -6,7 +6,9 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="theme-color" content="#06080C">
-  <meta name="description" content="KRONOS LAB: PWA mobile-first de entrenamiento híbrido (fuerza, funcional y combate), nutrición inteligente y coaching local.">
+  <meta name="robots" content="index, follow">
+  <meta name="description" content="KRONOS LAB: App web progresiva para entrenamiento híbrido, musculación, funcional y deportes de combate con entrenador personal IA local, nutrición inteligente y control semanal.">
+  <link rel="canonical" href="https://digital-sp.github.io/kronos-lab/">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="KRONOS LAB">
@@ -30,10 +32,32 @@
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <title>KRONOS LAB — Entrena, Combina y Supera</title>
+  <title>KRONOS LAB — Entrenamiento Híbrido, Nutrición y Coach IA</title>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "KRONOS LAB",
+    "url": "https://digital-sp.github.io/kronos-lab/",
+    "description": "Aplicación web progresiva mobile-first para entrenamiento híbrido (musculación, funcional y combate), nutrición deportiva y entrenador personal IA local.",
+    "applicationCategory": "HealthApplication",
+    "operatingSystem": "Android, iOS, Web",
+    "inLanguage": "es",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "EUR"
+    }
+  }
+  </script>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
+  <div class="bg-fx" aria-hidden="true">
+    <div class="bg-mesh"></div>
+    <div class="bg-grid"></div>
+    <canvas id="bgParticlesCanvas" class="bg-canvas"></canvas>
+  </div>
   <div id="app" class="app-shell">
     <!-- Top App Bar -->
     <header class="top-bar">
@@ -106,10 +130,13 @@
             <h3 class="section-title">Mis rutinas</h3>
             <span id="routinesCountLabel" class="section-subtitle">0 rutinas</span>
           </div>
-          <button id="newRoutineBtn" class="btn btn-secondary btn-sm" type="button">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            <span>Nueva rutina</span>
-          </button>
+          <div style="display:flex;gap:6px;align-items:center">
+            <button id="exploreTemplatesBtn" class="btn btn-secondary btn-sm" type="button" aria-label="Explorar plantillas">Plantillas</button>
+            <button id="newRoutineBtn" class="btn btn-secondary btn-sm" type="button" aria-label="Crear nueva rutina">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>Nueva</span>
+            </button>
+          </div>
         </div>
 
         <div id="routinesList" class="card-stack"></div>

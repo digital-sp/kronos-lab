@@ -50,7 +50,7 @@
         disciplines: ['Fuerza']
       },
       exercises: cloneSafe(DEFAULTS.INITIAL_EXERCISES),
-      routines: cloneSafe(DEFAULTS.INITIAL_ROUTINES),
+      routines: [],
       workouts: [],
       activeWorkout: null,
       nutrition: {
@@ -275,14 +275,60 @@
     }
   }
 
-  // ---------- Rest Timer with Animated Ring ----------
+  // ---------- Rest Timer with Animated Ring & Real Mobile Notifications ----------
+  let lastNotifSecond = -1;
+  let notifPermissionAsked = false;
+
+  function requestRestNotificationPermission() {
+    if (notifPermissionAsked) return;
+    notifPermissionAsked = true;
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      try {
+        Notification.requestPermission().catch(() => {});
+      } catch (_) {}
+    }
+  }
+
+  function getNextExerciseLabel() {
+    const w = getActiveData().activeWorkout;
+    if (!w || !w.exercises.length) return '';
+    for (const exItem of w.exercises) {
+      if (exItem.sets.some((s) => !s.completed)) {
+        const info = getExerciseById(exItem.exerciseId);
+        return info ? info.name : '';
+      }
+    }
+    return '';
+  }
+
+  function sendRestNotification(title, body, isFinished) {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.ready
+      .then((reg) => {
+        if (!reg || typeof reg.showNotification !== 'function') return;
+        return reg.showNotification(title, {
+          body,
+          tag: 'kronos-rest-timer',
+          renotify: Boolean(isFinished),
+          silent: !isFinished,
+          icon: './icons/icon-192.png',
+          badge: './icons/icon-192.png'
+        });
+      })
+      .catch(() => {});
+  }
+
   function startRestTimer(seconds) {
     const sec = Math.max(5, Number(seconds) || getActiveData().settings.defaultRestSec || 90);
     unlockAudio();
+    requestRestNotificationPermission();
     if (restTimerState.intervalId) clearInterval(restTimerState.intervalId);
     restTimerState.active = true;
     restTimerState.durationSec = sec;
     restTimerState.endTime = Date.now() + sec * 1000;
+    lastNotifSecond = -1;
+    updateBgFxState();
     renderRestTimer();
 
     restTimerState.intervalId = setInterval(() => {
@@ -306,6 +352,7 @@
     if (newRemainingSec > restTimerState.durationSec) {
       restTimerState.durationSec = newRemainingSec;
     }
+    lastNotifSecond = -1;
     renderRestTimer();
   }
 
@@ -316,9 +363,12 @@
     }
     restTimerState.active = false;
     document.getElementById('restTimerBar').classList.add('hidden');
+    document.title = 'KRONOS LAB — Entrenamiento Híbrido, Nutrición y Coach IA';
+    updateBgFxState();
     if (notify) {
       playRestFinishedBeep();
       triggerRestVibration();
+      sendRestNotification('KRONOS LAB · ¡Tiempo cumplido!', 'A por la siguiente serie 💪', true);
       showToast('⏱️ ¡Descanso terminado! Siguiente serie', 'success');
     }
   }
@@ -335,9 +385,20 @@
     const ratio = Math.max(0, Math.min(1, remainingMs / (restTimerState.durationSec * 1000)));
     const circumference = 113.1;
     const offset = circumference * (1 - ratio);
+    const clockStr = formatRestClock(remainingSec);
 
-    document.getElementById('restTimerClock').textContent = formatRestClock(remainingSec);
+    document.getElementById('restTimerClock').textContent = clockStr;
     document.getElementById('restRingCircle').style.strokeDashoffset = offset.toFixed(2);
+    document.title = `⏱ ${clockStr} · KRONOS LAB`;
+
+    if (lastNotifSecond === -1 || lastNotifSecond - remainingSec >= 5) {
+      lastNotifSecond = remainingSec;
+      const nextEx = getNextExerciseLabel();
+      const body = nextEx
+        ? `Quedan ${clockStr} — Siguiente: ${nextEx}`
+        : `Quedan ${clockStr} para la siguiente serie`;
+      sendRestNotification('Descanso en curso', body, false);
+    }
 
     document.querySelectorAll('.rest-preset-chip').forEach((btn) => {
       btn.classList.toggle('active', Number(btn.dataset.preset) === restTimerState.durationSec);
@@ -604,7 +665,7 @@
     document.getElementById('routinesCountLabel').textContent = `${data.routines.length} ${data.routines.length === 1 ? 'rutina' : 'rutinas'}`;
 
     if (!data.routines.length) {
-      list.innerHTML = `<div class="empty-state"><strong>Sin rutinas guardadas</strong>Crea una rutina o usa el Coach IA arriba.</div>`;
+      list.innerHTML = `<div class="empty-state"><strong>Tu espacio está limpio</strong>Crea tu propia rutina, genera una sesión con el Coach IA o explora plantillas opcionales.</div>`;
       return;
     }
 
@@ -1700,6 +1761,7 @@
 
     document.getElementById('generateCoachWorkoutBtn').addEventListener('click', generateCoachWorkout);
     document.getElementById('startEmptyWorkoutBtn').addEventListener('click', () => startWorkoutFromRoutine(null));
+    document.getElementById('exploreTemplatesBtn').addEventListener('click', openTemplatesModal);
     document.getElementById('newRoutineBtn').addEventListener('click', () => openRoutineEditorModal(null));
     document.getElementById('routinesList').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-action]');
@@ -1985,6 +2047,125 @@
     });
   }
 
+  function openTemplatesModal() {
+    const listHtml = DEFAULTS.INITIAL_ROUTINES.map(
+      (rt) => `
+        <div class="picker-item">
+          <div style="min-width:0;flex:1">
+            <div style="font-weight:700;font-size:14px">${escapeHtml(rt.name)}</div>
+            <div style="font-size:12px;color:var(--text-secondary)">${rt.exercises.length} ejercicios · ${escapeHtml(rt.notes || '')}</div>
+          </div>
+          <button type="button" class="btn btn-primary btn-xs" data-import-tpl="${escapeHtml(rt.id)}">Añadir</button>
+        </div>
+      `
+    ).join('');
+
+    openModal({
+      title: 'Plantillas de entrenamiento',
+      bodyHtml: `<div class="card-stack" style="gap:8px">${listHtml}</div>`,
+      footerHtml: `<button id="tplCloseBtn" class="btn btn-secondary btn-block" type="button">Cerrar</button>`,
+      onMount: () => {
+        document.getElementById('tplCloseBtn').onclick = closeModal;
+        document.getElementById('modalBody').onclick = (e) => {
+          const btn = e.target.closest('[data-import-tpl]');
+          if (!btn) return;
+          const tpl = DEFAULTS.INITIAL_ROUTINES.find((r) => r.id === btn.dataset.importTpl);
+          if (!tpl) return;
+          const copy = cloneSafe(tpl);
+          copy.id = uid('rt');
+          getActiveData().routines.unshift(copy);
+          saveStore();
+          closeModal();
+          renderRoutines();
+          showToast(`Plantilla "${copy.name}" añadida`, 'success');
+        };
+      }
+    });
+  }
+
+  function updateBgFxState() {
+    const fx = document.querySelector('.bg-fx');
+    if (!fx) return;
+    const hasActive = Boolean(getActiveData().activeWorkout);
+    fx.classList.toggle('is-active', hasActive);
+    fx.classList.toggle('is-resting', Boolean(restTimerState.active));
+  }
+
+  function initInteractiveBackground() {
+    const canvas = document.getElementById('bgParticlesCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let width = 0;
+    let height = 0;
+    let pointerX = 0.5;
+    let pointerY = 0.35;
+    let scrollOffset = 0;
+    let rafId = null;
+
+    const particles = Array.from({ length: 24 }, (_, i) => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 1 + (i % 3) * 0.7,
+      vx: (Math.random() - 0.5) * 0.00035,
+      vy: (Math.random() - 0.5) * 0.00035,
+      color: i % 2 === 0 ? '16, 185, 129' : '6, 182, 212',
+      alpha: 0.16 + (i % 4) * 0.06
+    }));
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function draw() {
+      if (document.hidden) {
+        rafId = null;
+        return;
+      }
+      ctx.clearRect(0, 0, width, height);
+      const boost = restTimerState.active ? 1.45 : getActiveData().activeWorkout ? 1.2 : 1;
+
+      for (const p of particles) {
+        p.x += p.vx * boost;
+        p.y += p.vy * boost;
+        if (p.x < 0) p.x = 1;
+        if (p.x > 1) p.x = 0;
+        if (p.y < 0) p.y = 1;
+        if (p.y > 1) p.y = 0;
+
+        const px = p.x * width + (pointerX - 0.5) * 18;
+        const py = ((p.y * height - scrollOffset * 0.08) % height + height) % height + (pointerY - 0.5) * 18;
+
+        ctx.beginPath();
+        ctx.arc(px, py, p.r * (restTimerState.active ? 1.25 : 1), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${p.color}, ${Math.min(0.5, p.alpha * boost)})`;
+        ctx.fill();
+      }
+      rafId = requestAnimationFrame(draw);
+    }
+
+    window.addEventListener('resize', resize, { passive: true });
+    window.addEventListener('pointermove', (e) => {
+      pointerX = e.clientX / Math.max(1, width);
+      pointerY = e.clientY / Math.max(1, height);
+    }, { passive: true });
+    window.addEventListener('scroll', () => {
+      scrollOffset = window.scrollY || 0;
+    }, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && !rafId) rafId = requestAnimationFrame(draw);
+    });
+
+    resize();
+    rafId = requestAnimationFrame(draw);
+  }
+
   function registerServiceWorker() {
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
@@ -1996,6 +2177,8 @@
   function init() {
     bindEvents();
     registerServiceWorker();
+    initInteractiveBackground();
+    updateBgFxState();
     switchTab('train');
     if (getActiveData().activeWorkout) showActiveWorkoutOverlay();
   }

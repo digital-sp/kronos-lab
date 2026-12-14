@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://digital-sp.github.io/kronos-lab/sitemap.xml

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kronos-lab-pwa-v1';
+const CACHE_NAME = 'kronos-lab-pwa-v2';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -70,6 +70,19 @@ self.addEventListener('fetch', (event) => {
           }
           return new Response('', { status: 503, statusText: 'Offline' });
         });
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) return client.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow('./index.html');
+      return null;
     })
   );
 });
