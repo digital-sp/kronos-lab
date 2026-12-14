@@ -79,8 +79,27 @@
 
     <!-- Main Scrollable Content -->
     <main id="mainContent" class="main-content">
-      <!-- TAB 1: ENTRENAR (HÍBRIDO + COACH IA + RUTINAS) -->
+      <!-- TAB 1: ENTRENAR (ATHLETIC HUD BENTO) -->
       <section id="tab-train" class="tab-view active" aria-labelledby="headerTitle">
+        <!-- Bento Hero: Progreso semanal + Estado -->
+        <div class="bento-hero glass-card">
+          <div class="bento-hero__ring">
+            <svg class="hud-ring-svg" viewBox="0 0 80 80" width="76" height="76" aria-hidden="true">
+              <circle class="hud-ring-bg" cx="40" cy="40" r="33" fill="none" stroke-width="6"/>
+              <circle id="hudWeeklyRing" class="hud-ring-fg" cx="40" cy="40" r="33" fill="none" stroke-width="6" stroke-dasharray="207.35" stroke-dashoffset="207.35"/>
+            </svg>
+            <div class="hud-ring-center">
+              <strong id="hudWeeklyCount">0/4</strong>
+              <span>sem</span>
+            </div>
+          </div>
+          <div class="bento-hero__info">
+            <span class="eyebrow">Athletic HUD</span>
+            <h2 id="hudAthleteGreeting" class="bento-hero__title">Listo para entrenar</h2>
+            <p id="hudAthleteMeta" class="bento-hero__sub">0 sesiones esta semana · Objetivo activo</p>
+          </div>
+        </div>
+
         <!-- Selector rápido de Espacio disponible -->
         <div class="glass-card context-card">
           <div class="context-card__head">
@@ -354,8 +373,9 @@
       </button>
     </div>
 
-    <!-- Bottom Fixed Navigation (5 tabs, Lucide icons) -->
+    <!-- Bottom Floating Dock Navigation (5 tabs + sliding indicator) -->
     <nav class="bottom-nav" aria-label="Navegación principal">
+      <div id="navSlider" class="nav-slider" aria-hidden="true"></div>
       <button class="nav-item active" data-tab="train" type="button">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11"/><path d="M21 21l-1-1"/><path d="M3 3l1 1"/><path d="M18 22l4-4"/><path d="M2 6l4-4"/><path d="M3 10l7-7"/><path d="M14 21l7-7"/></svg>
         <span>Entrenar</span>

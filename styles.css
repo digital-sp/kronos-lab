@@ -237,8 +237,76 @@ button {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  animation: fadeIn 0.16s ease-out;
+  animation: fadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+.tab-view.active .glass-card,
+.tab-view.active .routine-card {
+  animation: cardRise 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.tab-view.active .glass-card:nth-child(2) { animation-delay: 0.04s; }
+.tab-view.active .glass-card:nth-child(3) { animation-delay: 0.08s; }
+
+@keyframes cardRise {
+  from { opacity: 0; transform: translateY(10px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Bento Hero HUD */
+.bento-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(15, 21, 31, 0.85) 60%);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.bento-hero__ring {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hud-ring-svg { transform: rotate(-90deg); }
+.hud-ring-bg { stroke: rgba(255, 255, 255, 0.09); }
+.hud-ring-fg {
+  stroke: var(--emerald);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(0 0 6px rgba(16, 185, 129, 0.5));
+}
+
+.hud-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+}
+
+.hud-ring-center strong {
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-ring-center span {
+  font-size: 10px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+
+.bento-hero__info { min-width: 0; flex: 1; }
+.bento-hero__title { margin: 0 0 3px; font-size: 17.5px; font-weight: 800; letter-spacing: -0.02em; }
+.bento-hero__sub { margin: 0; font-size: 12.5px; color: var(--text-secondary); }
 
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(4px); }
@@ -774,40 +842,57 @@ button {
   color: var(--text-secondary);
 }
 
-/* Bottom Fixed Navigation */
+/* Bottom Floating Pill Dock Navigation */
 .bottom-nav {
   position: fixed;
-  bottom: 0;
+  bottom: calc(10px + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
-  width: 100%;
-  max-width: 540px;
-  height: calc(var(--nav-height) + var(--safe-bottom));
-  padding-bottom: var(--safe-bottom);
-  background: rgba(10, 14, 20, 0.9);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border-top: 1px solid var(--border);
+  width: calc(100% - 24px);
+  max-width: 516px;
+  height: 62px;
+  padding: 4px;
+  background: rgba(12, 17, 25, 0.86);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-full);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   z-index: 30;
 }
 
+.nav-slider {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 5);
+  height: calc(100% - 8px);
+  border-radius: var(--radius-full);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(6, 182, 212, 0.18));
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
 .nav-item {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
   color: var(--text-muted);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
-  transition: color 0.15s ease;
+  transition: color 0.18s ease, transform 0.1s ease;
 }
 
-.nav-item.active {
-  color: var(--emerald);
-}
+.nav-item:active { transform: scale(0.92); }
+.nav-item.active { color: var(--emerald); }
 
 /* Minimized Active Workout Bar */
 .minimized-workout-bar {
@@ -1080,6 +1165,13 @@ button {
 .set-row.completed {
   background: var(--emerald-row);
   border-color: rgba(16, 185, 129, 0.38);
+  animation: setPop 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes setPop {
+  0% { transform: scale(0.98); }
+  50% { transform: scale(1.015); }
+  100% { transform: scale(1); }
 }
 
 .set-num-btn {

@@ -577,8 +577,13 @@
       el.classList.toggle('active', isTarget);
       el.hidden = !isTarget;
     });
-    document.querySelectorAll('.nav-item').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.tab === tab);
+    document.querySelectorAll('.nav-item').forEach((btn, idx) => {
+      const isAct = btn.dataset.tab === tab;
+      btn.classList.toggle('active', isAct);
+      if (isAct) {
+        const slider = document.getElementById('navSlider');
+        if (slider) slider.style.transform = `translateX(${idx * 100}%)`;
+      }
     });
 
     if (tab === 'train') renderTrainTab();
@@ -591,6 +596,19 @@
   // ---------- TAB 1: TRAIN & COACH IA ----------
   function renderTrainTab() {
     const data = getActiveData();
+    const now = Date.now();
+    const weekDone = data.workouts.filter((w) => now - new Date(w.finishedAt).getTime() <= 7 * 86400000).length;
+    const goalDays = Math.max(1, Number(data.profile.daysPerWeek) || 4);
+    const ratio = Math.min(1, weekDone / goalDays);
+    const ring = document.getElementById('hudWeeklyRing');
+    if (ring) ring.style.strokeDashoffset = (207.35 * (1 - ratio)).toFixed(2);
+    const countEl = document.getElementById('hudWeeklyCount');
+    if (countEl) countEl.textContent = `${weekDone}/${goalDays}`;
+    const greetEl = document.getElementById('hudAthleteGreeting');
+    if (greetEl) greetEl.textContent = `Hola, ${data.profile.name}`;
+    const metaEl = document.getElementById('hudAthleteMeta');
+    if (metaEl) metaEl.textContent = `${weekDone} ${weekDone === 1 ? 'sesión' : 'sesiones'} esta semana · ${DEFAULTS.SPACES[data.context.space] || 'Gimnasio'}`;
+
     document.getElementById('selectedSpaceLabel').textContent = DEFAULTS.SPACES[data.context.space] || 'Gimnasio completo';
 
     document.querySelectorAll('#spaceSelectorGrid .space-chip').forEach((btn) => {
@@ -2099,19 +2117,21 @@
 
     let width = 0;
     let height = 0;
-    let pointerX = 0.5;
-    let pointerY = 0.35;
+    let pointerX = -1000;
+    let pointerY = -1000;
+    let pointerActive = false;
     let scrollOffset = 0;
     let rafId = null;
+    let tick = 0;
+    const ripples = [];
 
-    const particles = Array.from({ length: 24 }, (_, i) => ({
-      x: Math.random(),
-      y: Math.random(),
-      r: 1 + (i % 3) * 0.7,
-      vx: (Math.random() - 0.5) * 0.00035,
-      vy: (Math.random() - 0.5) * 0.00035,
-      color: i % 2 === 0 ? '16, 185, 129' : '6, 182, 212',
-      alpha: 0.16 + (i % 4) * 0.06
+    const nodes = Array.from({ length: 26 }, (_, i) => ({
+      x: Math.random() * 400,
+      y: Math.random() * 800,
+      r: 1.4 + (i % 3) * 0.7,
+      vx: (Math.random() - 0.5) * 0.45,
+      vy: (Math.random() - 0.5) * 0.45,
+      tone: i % 3 === 0 ? '16, 185, 129' : i % 3 === 1 ? '6, 182, 212' : '139, 92, 246'
     }));
 
     function resize() {
@@ -2121,6 +2141,10 @@
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      nodes.forEach((n) => {
+        if (n.x > width) n.x = Math.random() * width;
+        if (n.y > height) n.y = Math.random() * height;
+      });
     }
 
     function draw() {
@@ -2128,36 +2152,104 @@
         rafId = null;
         return;
       }
+      tick += 0.018;
       ctx.clearRect(0, 0, width, height);
-      const boost = restTimerState.active ? 1.45 : getActiveData().activeWorkout ? 1.2 : 1;
 
-      for (const p of particles) {
-        p.x += p.vx * boost;
-        p.y += p.vy * boost;
-        if (p.x < 0) p.x = 1;
-        if (p.x > 1) p.x = 0;
-        if (p.y < 0) p.y = 1;
-        if (p.y > 1) p.y = 0;
+      const isResting = restTimerState.active;
+      const remainingSec = isResting ? Math.ceil((restTimerState.endTime - Date.now()) / 1000) : 0;
+      const isUrgent = isResting && remainingSec <= 10;
+      const isTraining = Boolean(getActiveData().activeWorkout);
+      const speedMult = isTraining ? 1.55 : 1;
 
-        const px = p.x * width + (pointerX - 0.5) * 18;
-        const py = ((p.y * height - scrollOffset * 0.08) % height + height) % height + (pointerY - 0.5) * 18;
+      // Kinetic aurora wave
+      ctx.save();
+      ctx.beginPath();
+      const waveY = height * 0.28 + Math.sin(tick * 0.8) * 18 - (scrollOffset * 0.05) % 60;
+      ctx.moveTo(0, waveY);
+      for (let x = 0; x <= width; x += 40) {
+        const y = waveY + Math.sin(x * 0.012 + tick) * 24 + Math.cos(x * 0.008 - tick * 0.7) * 14;
+        ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = isUrgent ? 'rgba(245, 158, 11, 0.22)' : isResting ? 'rgba(6, 182, 212, 0.2)' : 'rgba(16, 185, 129, 0.16)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+
+      // Update & draw nodes + connections
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        n.x += n.vx * speedMult;
+        n.y += n.vy * speedMult;
+
+        if (pointerActive) {
+          const dx = pointerX - n.x;
+          const dy = pointerY - n.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 130 && dist > 4) {
+            n.x += (dx / dist) * 0.7;
+            n.y += (dy / dist) * 0.7;
+          }
+        }
+
+        if (n.x < 0) n.x = width;
+        if (n.x > width) n.x = 0;
+        if (n.y < 0) n.y = height;
+        if (n.y > height) n.y = 0;
+
+        for (let j = i + 1; j < nodes.length; j++) {
+          const m = nodes[j];
+          const d = Math.hypot(n.x - m.x, n.y - m.y);
+          if (d < 105) {
+            const alpha = (1 - d / 105) * (isTraining ? 0.18 : 0.1);
+            ctx.beginPath();
+            ctx.moveTo(n.x, n.y);
+            ctx.lineTo(m.x, m.y);
+            ctx.strokeStyle = isUrgent ? `rgba(239, 68, 68, ${alpha})` : `rgba(16, 185, 129, ${alpha})`;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        }
 
         ctx.beginPath();
-        ctx.arc(px, py, p.r * (restTimerState.active ? 1.25 : 1), 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${p.color}, ${Math.min(0.5, p.alpha * boost)})`;
+        ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+        const dotColor = isUrgent ? '245, 158, 11' : n.tone;
+        ctx.fillStyle = `rgba(${dotColor}, ${isResting ? 0.55 : 0.38})`;
         ctx.fill();
       }
+
+      // Touch ripples
+      for (let r = ripples.length - 1; r >= 0; r--) {
+        const rp = ripples[r];
+        rp.radius += 3.2;
+        rp.alpha *= 0.94;
+        if (rp.alpha < 0.02) {
+          ripples.splice(r, 1);
+          continue;
+        }
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, rp.radius, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(${isUrgent ? '245, 158, 11' : '6, 182, 212'}, ${rp.alpha})`;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+
       rafId = requestAnimationFrame(draw);
     }
 
     window.addEventListener('resize', resize, { passive: true });
+    window.addEventListener('pointerdown', (e) => {
+      pointerX = e.clientX;
+      pointerY = e.clientY;
+      pointerActive = true;
+      ripples.push({ x: e.clientX, y: e.clientY, radius: 6, alpha: 0.45 });
+    }, { passive: true });
     window.addEventListener('pointermove', (e) => {
-      pointerX = e.clientX / Math.max(1, width);
-      pointerY = e.clientY / Math.max(1, height);
+      pointerX = e.clientX;
+      pointerY = e.clientY;
+      pointerActive = true;
     }, { passive: true });
-    window.addEventListener('scroll', () => {
-      scrollOffset = window.scrollY || 0;
-    }, { passive: true });
+    window.addEventListener('pointerup', () => { pointerActive = false; }, { passive: true });
+    window.addEventListener('scroll', () => { scrollOffset = window.scrollY || 0; }, { passive: true });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && !rafId) rafId = requestAnimationFrame(draw);
     });
