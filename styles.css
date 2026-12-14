@@ -48,11 +48,16 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-html,
+html {
+  margin: 0;
+  padding: 0;
+  background-color: #04060a;
+}
+
 body {
   margin: 0;
   padding: 0;
-  background-color: var(--bg);
+  background: transparent !important;
   color: var(--text-primary);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
   font-size: 15px;
@@ -120,6 +125,12 @@ body {
 
 .app-shell {
   z-index: 1;
+  background: transparent !important;
+}
+
+.main-content,
+.tab-view {
+  background: transparent !important;
 }
 
 button,
@@ -313,13 +324,17 @@ button {
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Glass Cards */
+/* Glass Cards (Real Translucent Glass) */
 .glass-card,
-.card {
-  background: var(--surface);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--border);
+.card,
+.routine-card,
+.history-card,
+.exercise-card,
+.stat-box {
+  background: rgba(10, 15, 24, 0.55);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid rgba(16, 185, 129, 0.28);
   border-radius: var(--radius-md);
   padding: 15px;
 }

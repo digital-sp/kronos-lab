@@ -2125,13 +2125,15 @@
     let tick = 0;
     const ripples = [];
 
-    const nodes = Array.from({ length: 26 }, (_, i) => ({
+    const nodes = Array.from({ length: 30 }, (_, i) => ({
       x: Math.random() * 400,
-      y: Math.random() * 800,
-      r: 1.4 + (i % 3) * 0.7,
-      vx: (Math.random() - 0.5) * 0.45,
-      vy: (Math.random() - 0.5) * 0.45,
-      tone: i % 3 === 0 ? '16, 185, 129' : i % 3 === 1 ? '6, 182, 212' : '139, 92, 246'
+      y: Math.random() * 850,
+      px: 0,
+      py: 0,
+      r: 1.8 + (i % 3) * 0.85,
+      vx: (Math.random() - 0.5) * 0.65,
+      vy: (Math.random() - 0.5) * 0.65,
+      tone: i % 3 === 0 ? '16, 185, 129' : i % 3 === 1 ? '0, 240, 255' : '59, 130, 246'
     }));
 
     function resize() {
@@ -2142,9 +2144,52 @@
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       nodes.forEach((n) => {
-        if (n.x > width) n.x = Math.random() * width;
-        if (n.y > height) n.y = Math.random() * height;
+        if (!n.x || n.x > width) n.x = Math.random() * width;
+        if (!n.y || n.y > height) n.y = Math.random() * height;
+        n.px = n.x;
+        n.py = n.y;
       });
+    }
+
+    function drawAuroraWave(baseY, amp, freq, phase, color1, color2, lineW) {
+      const grad = ctx.createLinearGradient(0, baseY - amp, width, baseY + amp);
+      grad.addColorStop(0, color1);
+      grad.addColorStop(0.5, color2);
+      grad.addColorStop(1, color1);
+
+      ctx.beginPath();
+      ctx.moveTo(0, baseY);
+      for (let x = 0; x <= width; x += 32) {
+        const y = baseY + Math.sin(x * freq + phase) * amp + Math.cos(x * freq * 0.6 - phase * 0.8) * (amp * 0.5);
+        ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = lineW;
+      ctx.stroke();
+    }
+
+    function drawPerspectiveGrid(pulse, isUrgent) {
+      const horizon = height * 0.54;
+      const bottom = height;
+      const centerX = width * 0.5 + (pointerActive ? (pointerX - width * 0.5) * 0.06 : 0);
+      const gridAlpha = 0.07 + pulse * 0.06;
+      ctx.strokeStyle = isUrgent ? `rgba(239, 68, 68, ${gridAlpha})` : `rgba(0, 240, 255, ${gridAlpha})`;
+      ctx.lineWidth = 1;
+
+      for (let i = -6; i <= 6; i++) {
+        ctx.beginPath();
+        ctx.moveTo(centerX + i * (width * 0.04), horizon);
+        ctx.lineTo(centerX + i * (width * 0.22), bottom);
+        ctx.stroke();
+      }
+      for (let r = 0; r < 7; r++) {
+        const t = ((r / 7) + (tick * 0.12) % (1 / 7));
+        const y = horizon + (bottom - horizon) * (t * t);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
     }
 
     function draw() {
@@ -2152,32 +2197,72 @@
         rafId = null;
         return;
       }
-      tick += 0.018;
+      tick += 0.022;
       ctx.clearRect(0, 0, width, height);
 
       const isResting = restTimerState.active;
       const remainingSec = isResting ? Math.ceil((restTimerState.endTime - Date.now()) / 1000) : 0;
       const isUrgent = isResting && remainingSec <= 10;
       const isTraining = Boolean(getActiveData().activeWorkout);
-      const speedMult = isTraining ? 1.55 : 1;
+      const speedMult = isTraining ? 1.75 : 1.1;
+      const pulse = (Math.sin(tick * (isUrgent ? 4.5 : 2)) + 1) * 0.5;
 
-      // Kinetic aurora wave
       ctx.save();
-      ctx.beginPath();
-      const waveY = height * 0.28 + Math.sin(tick * 0.8) * 18 - (scrollOffset * 0.05) % 60;
-      ctx.moveTo(0, waveY);
-      for (let x = 0; x <= width; x += 40) {
-        const y = waveY + Math.sin(x * 0.012 + tick) * 24 + Math.cos(x * 0.008 - tick * 0.7) * 14;
-        ctx.lineTo(x, y);
-      }
-      ctx.strokeStyle = isUrgent ? 'rgba(245, 158, 11, 0.22)' : isResting ? 'rgba(6, 182, 212, 0.2)' : 'rgba(16, 185, 129, 0.16)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.restore();
+      ctx.globalCompositeOperation = 'lighter';
 
-      // Update & draw nodes + connections
+      // Vibrant radial nebula glows
+      const neb1 = ctx.createRadialGradient(
+        width * (0.22 + Math.sin(tick * 0.4) * 0.08),
+        height * (0.2 + Math.cos(tick * 0.35) * 0.06),
+        10,
+        width * 0.25,
+        height * 0.22,
+        width * 0.65
+      );
+      neb1.addColorStop(0, isUrgent ? 'rgba(239, 68, 68, 0.26)' : 'rgba(16, 185, 129, 0.26)');
+      neb1.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = neb1;
+      ctx.fillRect(0, 0, width, height);
+
+      const neb2 = ctx.createRadialGradient(
+        width * (0.78 + Math.cos(tick * 0.3) * 0.08),
+        height * (0.55 + Math.sin(tick * 0.45) * 0.08),
+        10,
+        width * 0.78,
+        height * 0.55,
+        width * 0.65
+      );
+      neb2.addColorStop(0, isUrgent ? 'rgba(245, 158, 11, 0.22)' : 'rgba(0, 240, 255, 0.22)');
+      neb2.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = neb2;
+      ctx.fillRect(0, 0, width, height);
+
+      // 3D Perspective Grid
+      drawPerspectiveGrid(pulse, isUrgent);
+
+      // Kinetic Aurora Waves
+      const scrollShift = (scrollOffset * 0.06) % 80;
+      drawAuroraWave(height * 0.22 - scrollShift, 28, 0.014, tick * speedMult, 'rgba(16, 185, 129, 0.45)', 'rgba(0, 240, 255, 0.55)', 2.4);
+      drawAuroraWave(height * 0.34 - scrollShift, 22, 0.011, -tick * speedMult * 0.8, 'rgba(59, 130, 246, 0.38)', 'rgba(16, 185, 129, 0.45)', 2.0);
+      if (isTraining || isResting) {
+        drawAuroraWave(height * 0.46 - scrollShift, 18, 0.016, tick * 1.4, isUrgent ? 'rgba(239, 68, 68, 0.55)' : 'rgba(0, 240, 255, 0.48)', 'rgba(245, 158, 11, 0.4)', 1.8);
+      }
+
+      // Rest timer synchronized energy ring
+      if (isResting) {
+        const ringR = 54 + pulse * 16;
+        ctx.beginPath();
+        ctx.arc(width * 0.5, height * 0.42, ringR, 0, Math.PI * 2);
+        ctx.strokeStyle = isUrgent ? `rgba(239, 68, 68, ${0.28 + pulse * 0.35})` : `rgba(0, 240, 255, ${0.22 + pulse * 0.28})`;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+
+      // Constellation nodes with trails & attraction
       for (let i = 0; i < nodes.length; i++) {
         const n = nodes[i];
+        n.px = n.x;
+        n.py = n.y;
         n.x += n.vx * speedMult;
         n.y += n.vy * speedMult;
 
@@ -2185,54 +2270,81 @@
           const dx = pointerX - n.x;
           const dy = pointerY - n.y;
           const dist = Math.hypot(dx, dy);
-          if (dist < 130 && dist > 4) {
-            n.x += (dx / dist) * 0.7;
-            n.y += (dy / dist) * 0.7;
+          if (dist < 160 && dist > 4) {
+            n.x += (dx / dist) * 1.35;
+            n.y += (dy / dist) * 1.35;
           }
         }
 
-        if (n.x < 0) n.x = width;
-        if (n.x > width) n.x = 0;
-        if (n.y < 0) n.y = height;
-        if (n.y > height) n.y = 0;
+        if (n.x < 0) { n.x = width; n.px = width; }
+        if (n.x > width) { n.x = 0; n.px = 0; }
+        if (n.y < 0) { n.y = height; n.py = height; }
+        if (n.y > height) { n.y = 0; n.py = 0; }
 
         for (let j = i + 1; j < nodes.length; j++) {
           const m = nodes[j];
           const d = Math.hypot(n.x - m.x, n.y - m.y);
-          if (d < 105) {
-            const alpha = (1 - d / 105) * (isTraining ? 0.18 : 0.1);
+          if (d < 120) {
+            const alpha = (1 - d / 120) * (isTraining ? 0.36 : 0.24);
             ctx.beginPath();
             ctx.moveTo(n.x, n.y);
             ctx.lineTo(m.x, m.y);
-            ctx.strokeStyle = isUrgent ? `rgba(239, 68, 68, ${alpha})` : `rgba(16, 185, 129, ${alpha})`;
-            ctx.lineWidth = 1;
+            ctx.strokeStyle = isUrgent ? `rgba(239, 68, 68, ${alpha})` : `rgba(0, 240, 255, ${alpha})`;
+            ctx.lineWidth = 1.1;
             ctx.stroke();
           }
         }
 
+        // Soft trail
+        ctx.beginPath();
+        ctx.moveTo(n.px, n.py);
+        ctx.lineTo(n.x, n.y);
+        ctx.strokeStyle = `rgba(${n.tone}, 0.45)`;
+        ctx.lineWidth = n.r;
+        ctx.stroke();
+
         ctx.beginPath();
         ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
-        const dotColor = isUrgent ? '245, 158, 11' : n.tone;
-        ctx.fillStyle = `rgba(${dotColor}, ${isResting ? 0.55 : 0.38})`;
+        ctx.fillStyle = isUrgent ? 'rgba(245, 158, 11, 0.85)' : `rgba(${n.tone}, 0.85)`;
         ctx.fill();
       }
 
-      // Touch ripples
+      // Pointer glow
+      if (pointerActive) {
+        const pGlow = ctx.createRadialGradient(pointerX, pointerY, 2, pointerX, pointerY, 70);
+        pGlow.addColorStop(0, 'rgba(0, 240, 255, 0.32)');
+        pGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = pGlow;
+        ctx.beginPath();
+        ctx.arc(pointerX, pointerY, 70, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Double-ring shockwave ripples
       for (let r = ripples.length - 1; r >= 0; r--) {
         const rp = ripples[r];
-        rp.radius += 3.2;
-        rp.alpha *= 0.94;
+        rp.radius += 4.2;
+        rp.alpha *= 0.93;
         if (rp.alpha < 0.02) {
           ripples.splice(r, 1);
           continue;
         }
         ctx.beginPath();
         ctx.arc(rp.x, rp.y, rp.radius, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(${isUrgent ? '245, 158, 11' : '6, 182, 212'}, ${rp.alpha})`;
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = `rgba(0, 240, 255, ${rp.alpha})`;
+        ctx.lineWidth = 2;
         ctx.stroke();
+
+        if (rp.radius > 14) {
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, rp.radius * 0.65, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(16, 185, 129, ${rp.alpha * 0.8})`;
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
       }
 
+      ctx.restore();
       rafId = requestAnimationFrame(draw);
     }
 
@@ -2241,7 +2353,7 @@
       pointerX = e.clientX;
       pointerY = e.clientY;
       pointerActive = true;
-      ripples.push({ x: e.clientX, y: e.clientY, radius: 6, alpha: 0.45 });
+      ripples.push({ x: e.clientX, y: e.clientY, radius: 6, alpha: 0.75 });
     }, { passive: true });
     window.addEventListener('pointermove', (e) => {
       pointerX = e.clientX;

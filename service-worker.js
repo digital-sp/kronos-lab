@@ -1,9 +1,9 @@
-const CACHE_NAME = 'kronos-lab-pwa-v3';
+const CACHE_NAME = 'kronos-lab-cache-v3';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './styles.css',
-  './app.js',
+  './styles.css?v=3',
+  './app.js?v=3',
   './data/exercises.js',
   './manifest.json',
   './kronos-lab-preview.png',
