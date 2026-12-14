@@ -1,0 +1,435 @@
+window.KRONOS_DEFAULTS = (function () {
+  const MUSCLE_GROUPS = ['Pecho', 'Espalda', 'Pierna', 'Hombro', 'Bíceps', 'Tríceps', 'Core', 'Cardio / Combate'];
+  const DISCIPLINES = ['Fuerza', 'Funcional', 'Combate'];
+  const SPACES = {
+    gym: 'Gimnasio completo',
+    box: 'Box / Tatami',
+    home: 'Casa (mancuernas/bandas)',
+    park: 'Sin material / Parque'
+  };
+
+  function ex(id, name, muscle, equipment, discipline, spaces, anim, steps) {
+    return { id, name, muscle, equipment, discipline, spaces, anim, steps, custom: false };
+  }
+
+  const INITIAL_EXERCISES = [
+    // --- FUERZA (40 esenciales) ---
+    ex('ex-press-banca', 'Press banca con barra', 'Pecho', 'Barra', 'Fuerza', ['gym'], 'press', [
+      'Retrae escápulas y apoya pies firmes en el suelo.',
+      'Baja la barra controlada hasta rozar la línea media del pecho.',
+      'Empuja explosivo manteniendo muñecas neutras.'
+    ]),
+    ex('ex-press-inclinado-manc', 'Press inclinado con mancuernas', 'Pecho', 'Mancuernas', 'Fuerza', ['gym', 'home'], 'press', [
+      'Ajusta el banco a 30° y estabiliza los hombros.',
+      'Desciende las mancuernas con codos a 45° respecto al torso.',
+      'Sube juntando ligeramente arriba sin chocarlas.'
+    ]),
+    ex('ex-peck-deck', 'Aperturas en máquina (Peck Deck)', 'Pecho', 'Máquina', 'Fuerza', ['gym'], 'press', [
+      'Alinea los agarres a la altura media del pecho.',
+      'Abre controlando el estiramiento sin perder tensión.',
+      'Cierra apretando el pectoral 1 segundo.'
+    ]),
+    ex('ex-fondos-pecho', 'Fondos en paralelas', 'Pecho', 'Peso corporal', 'Fuerza', ['gym', 'box', 'park'], 'press', [
+      'Inclina ligeramente el torso hacia delante.',
+      'Baja hasta que los hombros queden bajo los codos.',
+      'Empuja fuerte sin bloquear bruscamente.'
+    ]),
+    ex('ex-press-pecho-maq', 'Press de pecho en máquina', 'Pecho', 'Máquina', 'Fuerza', ['gym'], 'press', [
+      'Regula el asiento para que los agarres queden a mitad del pecho.',
+      'Empuja de forma uniforme manteniendo espalda pegada.',
+      'Controla la vuelta en 2 segundos.'
+    ]),
+    ex('ex-cruce-poleas', 'Cruce de poleas', 'Pecho', 'Polea', 'Fuerza', ['gym'], 'press', [
+      'Da un paso al frente para estabilizar el tronco.',
+      'Lleva las manos hacia el centro con codos semiflexionados.',
+      'Mantén el pecho alto durante todo el recorrido.'
+    ]),
+
+    ex('ex-jalon-pecho', 'Jalón al pecho en polea', 'Espalda', 'Polea', 'Fuerza', ['gym'], 'pull', [
+      'Agarra la barra algo más ancho que los hombros.',
+      'Lleva los codos hacia las costillas sacando pecho.',
+      'Sube controlado estirando por completo el dorsal.'
+    ]),
+    ex('ex-remo-barra', 'Remo con barra', 'Espalda', 'Barra', 'Fuerza', ['gym', 'box'], 'pull', [
+      'Inclina el torso a 45° con espalda neutra y core firme.',
+      'Tira de la barra hacia el ombligo juntando escápulas.',
+      'Baja sin redondear la zona lumbar.'
+    ]),
+    ex('ex-remo-gironda', 'Remo en polea baja (Gironda)', 'Espalda', 'Polea', 'Fuerza', ['gym'], 'pull', [
+      'Siéntate erguido con rodillas ligeramente flexionadas.',
+      'Tira hacia el abdomen manteniendo hombros abajo.',
+      'Extiende brazos controlando sin balancear.'
+    ]),
+    ex('ex-dominadas', 'Dominadas pronas', 'Espalda', 'Peso corporal', 'Fuerza', ['gym', 'box', 'home', 'park'], 'pull', [
+      'Cuelga con agarre firme y activa las escápulas.',
+      'Sube hasta pasar la barbilla por encima de la barra.',
+      'Desciende lento hasta extender codos.'
+    ]),
+    ex('ex-remo-mancuerna', 'Remo unilateral con mancuerna', 'Espalda', 'Mancuernas', 'Fuerza', ['gym', 'home'], 'pull', [
+      'Apoya mano y rodilla contraria en banco o soporte.',
+      'Lleva la mancuerna hacia la cadera en arco.',
+      'Evita rotar el torso al subir.'
+    ]),
+    ex('ex-pullover-polea', 'Pull-over en polea alta', 'Espalda', 'Polea', 'Fuerza', ['gym'], 'pull', [
+      'Brazos casi extendidos y torso ligeramente inclinado.',
+      'Baja la barra hacia los muslos usando el dorsal.',
+      'Vuelve arriba sintiendo el estiramiento.'
+    ]),
+
+    ex('ex-sentadilla-barra', 'Sentadilla con barra', 'Pierna', 'Barra', 'Fuerza', ['gym', 'box'], 'squat', [
+      'Coloca la barra sobre trapecios y abre pies al ancho de hombros.',
+      'Desciende llevando cadera atrás y rodillas alineadas con punteras.',
+      'Empuja el suelo con toda la planta para subir.'
+    ]),
+    ex('ex-prensa-piernas', 'Prensa de piernas', 'Pierna', 'Máquina', 'Fuerza', ['gym'], 'squat', [
+      'Apoya toda la espalda y lumbar en el respaldo.',
+      'Baja la plataforma hasta 90° sin despegar el glúteo.',
+      'Empuja sin bloquear del todo las rodillas.'
+    ]),
+    ex('ex-peso-muerto-rumano', 'Peso muerto rumano', 'Pierna', 'Barra', 'Fuerza', ['gym', 'box', 'home'], 'squat', [
+      'Mantén rodillas semiflexionadas y barra pegada a las piernas.',
+      'Empuja la cadera hacia atrás sintiendo tensión en isquios.',
+      'Sube contrayendo glúteos sin hiperextender lumbar.'
+    ]),
+    ex('ex-ext-cuadriceps', 'Extensión de cuádriceps', 'Pierna', 'Máquina', 'Fuerza', ['gym'], 'squat', [
+      'Alinea la rodilla con el eje de la máquina.',
+      'Extiende por completo apretando el cuádriceps arriba.',
+      'Baja en 2-3 segundos.'
+    ]),
+    ex('ex-curl-femoral', 'Curl femoral tumbado', 'Pierna', 'Máquina', 'Fuerza', ['gym'], 'pull', [
+      'Apoya la cadera firme contra el banco.',
+      'Flexiona llevando talones hacia el glúteo.',
+      'Controla el descenso sin golpes.'
+    ]),
+    ex('ex-zancadas', 'Zancadas con mancuernas', 'Pierna', 'Mancuernas', 'Fuerza', ['gym', 'box', 'home', 'park'], 'squat', [
+      'Da un paso largo manteniendo el torso erguido.',
+      'Baja la rodilla trasera cerca del suelo.',
+      'Empuja con el talón delantero para volver.'
+    ]),
+    ex('ex-hip-thrust', 'Hip Thrust con barra', 'Pierna', 'Barra', 'Fuerza', ['gym', 'box'], 'squat', [
+      'Apoya escápulas en el banco y pies a 90° arriba.',
+      'Eleva la cadera contrayendo glúteos al máximo.',
+      'Mantén la barbilla recogida y lumbar neutra.'
+    ]),
+    ex('ex-gemelos-pie', 'Elevación de talones de pie', 'Pierna', 'Máquina', 'Fuerza', ['gym', 'home', 'park'], 'squat', [
+      'Baja los talones todo lo posible para estirar.',
+      'Sube explosivo sobre las puntas de los pies.',
+      'Haz una pausa de 1 segundo arriba.'
+    ]),
+
+    ex('ex-press-militar', 'Press militar con barra', 'Hombro', 'Barra', 'Fuerza', ['gym', 'box'], 'press', [
+      'Aprieta glúteos y abdomen para proteger la lumbar.',
+      'Empuja la barra verticalmente pasando cerca de la cara.',
+      'Bloquea arriba con hombros activos.'
+    ]),
+    ex('ex-press-hombro-manc', 'Press de hombro con mancuernas', 'Hombro', 'Mancuernas', 'Fuerza', ['gym', 'home'], 'press', [
+      'Siéntate firme con respaldo casi vertical.',
+      'Sube las mancuernas en línea recta sin arquear espalda.',
+      'Baja hasta la altura de las orejas.'
+    ]),
+    ex('ex-elev-laterales-manc', 'Elevaciones laterales con mancuernas', 'Hombro', 'Mancuernas', 'Fuerza', ['gym', 'home'], 'press', [
+      'Inclina el torso 10° adelante y codos semiflexionados.',
+      'Eleva los brazos hasta la horizontal liderando con codos.',
+      'Baja despacio sin dejar caer el peso.'
+    ]),
+    ex('ex-elev-laterales-polea', 'Elevaciones laterales en polea', 'Hombro', 'Polea', 'Fuerza', ['gym'], 'press', [
+      'Coloca la polea a la altura de la muñeca.',
+      'Tira lateralmente manteniendo tensión continua.',
+      'Controla la vuelta hasta cruzar delante del muslo.'
+    ]),
+    ex('ex-pajaros-maquina', 'Pájaros en máquina', 'Hombro', 'Máquina', 'Fuerza', ['gym'], 'pull', [
+      'Pecho apoyado en el respaldo y agarre neutro.',
+      'Abre los brazos hacia atrás usando deltoide posterior.',
+      'Evita encoger los trapecios.'
+    ]),
+    ex('ex-face-pull', 'Face Pull en polea', 'Hombro', 'Polea', 'Fuerza', ['gym'], 'pull', [
+      'Polea a la altura de la frente con cuerda.',
+      'Tira hacia las orejas rotando externamente los hombros.',
+      'Mantén codos altos durante todo el tirón.'
+    ]),
+
+    ex('ex-curl-barra-z', 'Curl de bíceps con barra Z', 'Bíceps', 'Barra', 'Fuerza', ['gym', 'home'], 'pull', [
+      'Codos pegados a los costados sin balancear.',
+      'Flexiona hasta contraer fuerte el bíceps.',
+      'Baja controlado extendiendo casi por completo.'
+    ]),
+    ex('ex-curl-alterno-manc', 'Curl alterno con mancuernas', 'Bíceps', 'Mancuernas', 'Fuerza', ['gym', 'home'], 'pull', [
+      'Sube supinando la muñeca (palma hacia arriba).',
+      'Evita adelantar demasiado el codo.',
+      'Alterna brazos manteniendo postura firme.'
+    ]),
+    ex('ex-curl-martillo', 'Curl martillo con mancuernas', 'Bíceps', 'Mancuernas', 'Fuerza', ['gym', 'home'], 'pull', [
+      'Mantén el agarre neutro durante todo el movimiento.',
+      'Sube de forma controlada trabajando braquial.',
+      'Desciende lento sin rebotes.'
+    ]),
+    ex('ex-curl-scott', 'Curl en banco Scott', 'Bíceps', 'Barra', 'Fuerza', ['gym'], 'pull', [
+      'Apoya tríceps por completo en el pupitre.',
+      'Sube sin despegar los codos del apoyo.',
+      'Controla la bajada para evitar tirones.'
+    ]),
+    ex('ex-curl-polea', 'Curl en polea baja', 'Bíceps', 'Polea', 'Fuerza', ['gym'], 'pull', [
+      'Mantén tensión constante desde el inicio.',
+      'Flexiona codos sin mover los hombros.',
+      'Aprieta arriba 1 segundo.'
+    ]),
+
+    ex('ex-triceps-cuerda', 'Extensión tríceps en polea con cuerda', 'Tríceps', 'Polea', 'Fuerza', ['gym'], 'press', [
+      'Codos fijos pegados al cuerpo.',
+      'Extiende abajo abriendo ligeramente las puntas de la cuerda.',
+      'Sube hasta 90° sin mover los hombros.'
+    ]),
+    ex('ex-press-frances', 'Press francés con barra Z', 'Tríceps', 'Barra', 'Fuerza', ['gym', 'home'], 'press', [
+      'Túmbate firme y lleva la barra detrás de la frente.',
+      'Extiende los codos manteniendo brazos estables.',
+      'Evita abrir demasiado los codos hacia fuera.'
+    ]),
+    ex('ex-fondos-triceps', 'Fondos de tríceps en máquina', 'Tríceps', 'Máquina', 'Fuerza', ['gym'], 'press', [
+      'Mantén el torso erguido y codos pegados.',
+      'Empuja hacia abajo extendiendo tríceps.',
+      'Sube controlado.'
+    ]),
+    ex('ex-ext-cabeza-manc', 'Extensión sobre cabeza con mancuerna', 'Tríceps', 'Mancuernas', 'Fuerza', ['gym', 'home'], 'press', [
+      'Sujeta la mancuerna con ambas manos detrás de la cabeza.',
+      'Extiende arriba sin arquear la espalda.',
+      'Estira al máximo la cabeza larga del tríceps.'
+    ]),
+    ex('ex-patada-polea', 'Patada de tríceps en polea', 'Tríceps', 'Polea', 'Fuerza', ['gym'], 'press', [
+      'Inclina el torso y fija el codo arriba.',
+      'Extiende el antebrazo hacia atrás por completo.',
+      'Controla el retorno.'
+    ]),
+
+    ex('ex-crunch-polea', 'Crunch en polea alta', 'Core', 'Polea', 'Fuerza', ['gym'], 'core', [
+      'De rodillas, sujeta la cuerda junto a la cabeza.',
+      'Flexiona la columna llevando costillas hacia la pelvis.',
+      'Evita tirar con la cadera o los brazos.'
+    ]),
+    ex('ex-elev-piernas', 'Elevación de piernas colgado', 'Core', 'Peso corporal', 'Fuerza', ['gym', 'box', 'park'], 'core', [
+      'Cuelga estable evitando balanceos.',
+      'Sube las piernas flexionando la pelvis.',
+      'Desciende lento bajo control.'
+    ]),
+    ex('ex-plancha', 'Plancha abdominal', 'Core', 'Peso corporal', 'Fuerza', ['gym', 'box', 'home', 'park'], 'core', [
+      'Codos bajo hombros, glúteos y abdomen contraídos.',
+      'Mantén línea recta de cabeza a talones.',
+      'Respira de forma continua sin hundir lumbar.'
+    ]),
+    ex('ex-rueda-ab', 'Rueda abdominal (Ab Wheel)', 'Core', 'Peso corporal', 'Fuerza', ['gym', 'box', 'home'], 'core', [
+      'Activa glúteos y abdomen antes de rodar.',
+      'Avanza manteniendo pelvis neutra (sin arquear lumbar).',
+      'Regresa tirando desde el core.'
+    ]),
+
+    // --- COMBATE (16 nuevos) ---
+    ex('ex-saco-combinaciones', 'Saco pesado: combinaciones libres', 'Cardio / Combate', 'Saco', 'Combate', ['box', 'gym'], 'punch', [
+      'Mantén guardia alta y desplazamiento ligero sobre punteras.',
+      'Lanza series de 3-4 golpes rotando cadera y hombros.',
+      'Vuelve rápido a guardia tras cada combinación.'
+    ]),
+    ex('ex-sombra-tecnica', 'Sombra técnica (3 min asalto)', 'Cardio / Combate', 'Peso corporal', 'Combate', ['box', 'home', 'park', 'gym'], 'punch', [
+      'Visualiza un rival real frente a ti.',
+      'Combina jab-cross, desplazamientos laterales y esquivas.',
+      'Mantén ritmo fluido y respiración nasal controlada.'
+    ]),
+    ex('ex-saco-potencia', 'Saco: intervalos de potencia (20s/10s)', 'Cardio / Combate', 'Saco', 'Combate', ['box', 'gym'], 'punch', [
+      '20 segundos golpeando al máximo ritmo y potencia.',
+      '10 segundos de guardia activa respirando profundo.',
+      'Repite 6-8 rondas manteniendo técnica limpia.'
+    ]),
+    ex('ex-comba-boxeo', 'Salto a la comba (ritmo boxeador)', 'Cardio / Combate', 'Comba', 'Combate', ['box', 'home', 'park', 'gym'], 'squat', [
+      'Salta bajo alternando apoyos sobre punteras.',
+      'Gira la cuerda solo con las muñecas, codos pegados.',
+      'Acelera en los últimos 30 segundos del asalto.'
+    ]),
+    ex('ex-sprawl-defensa', 'Sprawl explosivo (defensa de derribo)', 'Cardio / Combate', 'Peso corporal', 'Combate', ['box', 'home', 'park'], 'squat', [
+      'Desde guardia, lanza piernas atrás rápido llevando cadera al suelo.',
+      'Pecho alto mirando al frente como en lucha.',
+      'Recoge pies explosivo y vuelve a guardia.'
+    ]),
+    ex('ex-shadow-kicks', 'Sombra con pateo (Muay Thai / K1)', 'Cardio / Combate', 'Peso corporal', 'Combate', ['box', 'home', 'park'], 'punch', [
+      'Alterna combinaciones de puños con low-kick y middle-kick.',
+      'Pivota el pie de apoyo abriendo la cadera al patear.',
+      'Recoge la pierna rápido sin perder equilibrio.'
+    ]),
+    ex('ex-cuello-isometrico', 'Fortalecimiento de cuello (4 vías)', 'Core', 'Peso corporal', 'Combate', ['box', 'home', 'park', 'gym'], 'core', [
+      'Aplica resistencia suave con tus manos (frente, nuca, laterales).',
+      'Mantén 10-15 segundos cada dirección sin movimientos bruscos.',
+      'Clave para absorber impactos y estabilidad cervical.'
+    ]),
+    ex('ex-giros-rusos-balon', 'Giros rusos explosivos (rotación golpeo)', 'Core', 'Mancuernas', 'Combate', ['box', 'gym', 'home'], 'core', [
+      'Siéntate en V con core tenso.',
+      'Rota el tronco explosivamente de lado a lado.',
+      'Genera la fuerza desde la cadera y oblicuos.'
+    ]),
+    ex('ex-pushup-explosiva', 'Flexiones explosivas (con palmada)', 'Pecho', 'Peso corporal', 'Combate', ['box', 'home', 'park', 'gym'], 'press', [
+      'Desciende controlado con codos a 45°.',
+      'Empuja con máxima velocidad despegando manos del suelo.',
+      'Amortigua la caída con flexión suave.'
+    ]),
+    ex('ex-agilidad-pasos', 'Juego de pies (pivotes y ángulos)', 'Pierna', 'Peso corporal', 'Combate', ['box', 'home', 'park'], 'punch', [
+      'Desplázate en guardia sin cruzar los pies.',
+      'Practica paso lateral + pivote de 90° tras jab.',
+      'Mantén centro de gravedad bajo.'
+    ]),
+    ex('ex-clinches-rodillas', 'Rodillas al saco / clinch', 'Cardio / Combate', 'Saco', 'Combate', ['box'], 'punch', [
+      'Sujeta la parte alta del saco simulando clinch.',
+      'Lanza rodillazos clavando cadera hacia delante.',
+      'Alterna izquierda y derecha a ritmo constante.'
+    ]),
+    ex('ex-circuit-asalto-3min', 'Circuito metabólico 3×3 (Asalto)', 'Cardio / Combate', 'Peso corporal', 'Combate', ['box', 'home', 'park'], 'punch', [
+      '1 min sombra rápida + 1 min flexiones/sentadillas + 1 min burpees.',
+      'Descansa 1 minuto exacto entre asaltos.',
+      'Simula la exigencia cardiovascular de un combate.'
+    ]),
+    ex('ex-hollow-hold', 'Hollow Body Hold (blindaje core)', 'Core', 'Peso corporal', 'Combate', ['box', 'home', 'park', 'gym'], 'core', [
+      'Pega la zona lumbar completamente al suelo.',
+      'Eleva hombros y piernas extendidas unos centímetros.',
+      'Aguanta manteniendo respiración corta y abdomen duro.'
+    ]),
+    ex('ex-agarre-toalla', 'Dominadas o colgado en toalla (agarre)', 'Espalda', 'Peso corporal', 'Combate', ['box', 'gym', 'park'], 'pull', [
+      'Pasa una toalla por la barra y sujétala firme.',
+      'Cuelga o realiza dominadas fortaleciendo antebrazos y grip.',
+      'Ideal para grappling, judo y BJJ.'
+    ]),
+    ex('ex-medball-slam', 'Lanzamiento de balón medicinal (Slam)', 'Core', 'Balón', 'Combate', ['box', 'gym'], 'swing', [
+      'Eleva el balón por encima de la cabeza extendiendo cuerpo.',
+      'Lánzalo contra el suelo con toda tu potencia.',
+      'Recógelo en sentadilla manteniendo espalda recta.'
+    ]),
+    ex('ex-escapes-cadera', 'Shrimps / Fugas de cadera en suelo', 'Core', 'Peso corporal', 'Combate', ['box', 'home', 'park'], 'core', [
+      'Túmbate de lado con rodillas flexionadas.',
+      'Empuja con el pie y saca la cadera atrás con agilidad.',
+      'Movimiento esencial de defensa en suelo / MMA.'
+    ]),
+
+    // --- FUNCIONAL (16 nuevos) ---
+    ex('ex-kb-swing', 'Kettlebell Swing ruso', 'Pierna', 'Kettlebell', 'Funcional', ['box', 'gym', 'home'], 'swing', [
+      'Bisagra de cadera llevando la pesa atrás entre las piernas.',
+      'Extiende cadera explosivo apretando glúteos para proyectar la KB.',
+      'Los brazos solo guían; no tires con los hombros.'
+    ]),
+    ex('ex-turkish-getup', 'Levantamiento Turco (Turkish Get-Up)', 'Core', 'Kettlebell', 'Funcional', ['box', 'gym', 'home'], 'press', [
+      'Brazo bloqueado vertical mirando siempre la pesa.',
+      'Pasa de tumbado a rodilla y a pie paso a paso con control.',
+      'Invierte la secuencia para volver al suelo.'
+    ]),
+    ex('ex-thruster', 'Thruster (Sentadilla + Press)', 'Pierna', 'Mancuernas', 'Funcional', ['box', 'gym', 'home'], 'squat', [
+      'Realiza una sentadilla profunda con peso en hombros.',
+      'Aprovecha el impulso de subida para empujar sobre la cabeza.',
+      'Fluido y exigente a nivel metabólico.'
+    ]),
+    ex('ex-burpees', 'Burpees completos', 'Cardio / Combate', 'Peso corporal', 'Funcional', ['box', 'home', 'park', 'gym'], 'squat', [
+      'Baja manos al suelo y lleva pies atrás a plancha.',
+      'Toca el pecho al suelo y sube recogiendo pies.',
+      'Termina con un salto vertical y palmada arriba.'
+    ]),
+    ex('ex-box-jumps', 'Saltos al cajón (Box Jumps)', 'Pierna', 'Cajón', 'Funcional', ['box', 'gym', 'park'], 'squat', [
+      'Carga caderas atrás y balancéate con brazos.',
+      'Salta aterrizando suave en el cajón con pies completos.',
+      'Extiende cadera arriba y baja paso a paso.'
+    ]),
+    ex('ex-farmers-walk', 'Paseo del granjero (Farmer’s Walk)', 'Espalda', 'Mancuernas', 'Funcional', ['box', 'gym', 'home'], 'pull', [
+      'Carga pesas pesadas a ambos lados con postura erguida.',
+      'Camina a paso firme con hombros atrás y core activo.',
+      'Evita inclinarte hacia los lados.'
+    ]),
+    ex('ex-clean-and-press', 'Clean & Press con mancuernas', 'Hombro', 'Mancuernas', 'Funcional', ['box', 'gym', 'home'], 'swing', [
+      'Cargada explosiva desde cadera hasta hombros.',
+      'Estabiliza y empuja vertical sobre la cabeza.',
+      'Controla el descenso hasta posición inicial.'
+    ]),
+    ex('ex-battle-ropes', 'Battle Ropes (Ondas alternas)', 'Hombro', 'Cuerdas', 'Funcional', ['box', 'gym'], 'punch', [
+      'Flexiona ligeramente rodillas en posición atlética.',
+      'Genera ondas rápidas y continuas con ambos brazos.',
+      'Mantén el pecho erguido sin encorvar espalda.'
+    ]),
+    ex('ex-wall-balls', 'Wall Balls (Lanzamiento a pared)', 'Pierna', 'Balón', 'Funcional', ['box', 'gym'], 'squat', [
+      'Sentadilla profunda sujetando el balón frente al pecho.',
+      'Sube explosivo y lanza al objetivo en la pared.',
+      'Recibe el balón amortiguando directo a la siguiente sentadilla.'
+    ]),
+    ex('ex-mountain-climbers', 'Mountain Climbers rápidos', 'Core', 'Peso corporal', 'Funcional', ['box', 'home', 'park', 'gym'], 'core', [
+      'Posición de plancha alta con manos bajo hombros.',
+      'Lleva rodillas al pecho alternando a alta velocidad.',
+      'Mantén la cadera baja y estable.'
+    ]),
+    ex('ex-bear-crawl', 'Paso del oso (Bear Crawl)', 'Core', 'Peso corporal', 'Funcional', ['box', 'home', 'park', 'gym'], 'core', [
+      'Rodillas a 3 cm del suelo, espalda plana.',
+      'Avanza mano derecha con pie izquierdo de forma coordinada.',
+      'No balancees la cadera.'
+    ]),
+    ex('ex-flexiones-pica', 'Flexiones en pica (Hombro funcional)', 'Hombro', 'Peso corporal', 'Funcional', ['box', 'home', 'park', 'gym'], 'press', [
+      'Forma una V invertida elevando la cadera.',
+      'Baja la coronilla hacia el suelo delante de tus manos.',
+      'Empuja fuerte volviendo a la posición inicial.'
+    ]),
+    ex('ex-sentadilla-salto', 'Sentadillas con salto (Pliometría)', 'Pierna', 'Peso corporal', 'Funcional', ['box', 'home', 'park', 'gym'], 'squat', [
+      'Baja controlado a sentadilla paralela.',
+      'Despega explosivo del suelo extendiendo tobillos y cadera.',
+      'Aterriza suave absorbiendo el impacto.'
+    ]),
+    ex('ex-renegade-row', 'Remo renegado (Renegade Row)', 'Espalda', 'Mancuernas', 'Funcional', ['box', 'gym', 'home'], 'pull', [
+      'Plancha alta apoyado en mancuernas con pies algo abiertos.',
+      'Rema un brazo hacia la cadera sin rotar la pelvis.',
+      'Alterna brazos manteniendo el core bloqueado.'
+    ]),
+    ex('ex-movilidad-toracica', 'Movilidad torácica y cadera (Flow)', 'Core', 'Peso corporal', 'Funcional', ['box', 'home', 'park', 'gym'], 'core', [
+      'Desde zancada profunda, rota el brazo hacia el techo.',
+      'Respira profundo abriendo pecho y flexores de cadera.',
+      'Ideal como calentamiento o descarga activa.'
+    ]),
+    ex('ex-sled-push', 'Empuje de trineo (Sled Push)', 'Pierna', 'Trineo', 'Funcional', ['box', 'gym'], 'squat', [
+      'Inclina el cuerpo a 45° con brazos bloqueados o flexionados.',
+      'Da zancadas potentes empujando desde el antepié.',
+      'Mantén espalda neutra y ritmo constante.'
+    ])
+  ];
+
+  const INITIAL_ROUTINES = [
+    {
+      id: 'rt-kronos-push',
+      name: 'Empuje Híbrido (Fuerza)',
+      notes: 'Pecho, hombro, tríceps y core',
+      exercises: [
+        { exerciseId: 'ex-press-banca', sets: 4, restSec: 120 },
+        { exerciseId: 'ex-press-inclinado-manc', sets: 3, restSec: 90 },
+        { exerciseId: 'ex-press-hombro-manc', sets: 3, restSec: 90 },
+        { exerciseId: 'ex-elev-laterales-manc', sets: 4, restSec: 60 },
+        { exerciseId: 'ex-triceps-cuerda', sets: 3, restSec: 60 }
+      ]
+    },
+    {
+      id: 'rt-kronos-combat',
+      name: 'Combate & Potencia',
+      notes: 'Saco, sombra técnica, sprawl y core',
+      exercises: [
+        { exerciseId: 'ex-sombra-tecnica', sets: 3, restSec: 60 },
+        { exerciseId: 'ex-saco-combinaciones', sets: 4, restSec: 60 },
+        { exerciseId: 'ex-sprawl-defensa', sets: 3, restSec: 60 },
+        { exerciseId: 'ex-pushup-explosiva', sets: 3, restSec: 90 },
+        { exerciseId: 'ex-giros-rusos-balon', sets: 3, restSec: 60 }
+      ]
+    },
+    {
+      id: 'rt-kronos-legs',
+      name: 'Pierna & Funcional',
+      notes: 'Sentadilla, bisagra y acondicionamiento',
+      exercises: [
+        { exerciseId: 'ex-sentadilla-barra', sets: 4, restSec: 180 },
+        { exerciseId: 'ex-peso-muerto-rumano', sets: 3, restSec: 120 },
+        { exerciseId: 'ex-kb-swing', sets: 4, restSec: 60 },
+        { exerciseId: 'ex-zancadas', sets: 3, restSec: 90 },
+        { exerciseId: 'ex-plancha', sets: 3, restSec: 60 }
+      ]
+    }
+  ];
+
+  return {
+    MUSCLE_GROUPS,
+    DISCIPLINES,
+    SPACES,
+    INITIAL_EXERCISES,
+    INITIAL_ROUTINES
+  };
+})();

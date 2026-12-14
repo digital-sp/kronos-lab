@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1117"/>
+      <stop offset="100%" stop-color="#05070A"/>
+    </linearGradient>
+    <linearGradient id="kronos" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#06B6D4"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="18" y="18" width="476" height="476" rx="96" fill="none" stroke="url(#kronos)" stroke-opacity="0.35" stroke-width="5"/>
+  <!-- Minimalist Kronos K + Chronos Ring -->
+  <circle cx="256" cy="256" r="158" fill="none" stroke="#10B981" stroke-opacity="0.18" stroke-width="10"/>
+  <path d="M 168 144 L 168 368" stroke="#F8FAFC" stroke-width="34" stroke-linecap="round"/>
+  <path d="M 332 148 L 204 256 L 336 368" fill="none" stroke="url(#kronos)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="336" cy="148" r="14" fill="#06B6D4"/>
+</svg>
