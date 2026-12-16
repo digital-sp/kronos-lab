@@ -2,6 +2,10 @@
   'use strict';
 
   const DEFAULTS = window.KRONOS_DEFAULTS;
+  const authScreen = document.getElementById('authScreen');
+  const appRoot = document.getElementById('app');
+  if (authScreen) authScreen.classList.remove('hidden');
+  if (appRoot) appRoot.classList.add('hidden');
   const clientPromise = loadSupabaseClient();
   const state = {
     client: null,
@@ -77,6 +81,13 @@
     return error && error.message ? error.message : 'Ha ocurrido un error inesperado.';
   }
 
+  function readOptionalNumber(selector) {
+    const rawValue = $(selector).value.trim();
+    if (!rawValue) return null;
+    const value = Number(rawValue);
+    return Number.isFinite(value) ? value : null;
+  }
+
   function setAuthMode(mode) {
     const login = mode === 'login';
     $('#loginForm').classList.toggle('hidden', !login);
@@ -105,21 +116,56 @@
 
     return {
       username: $('#regUsername').value.trim(),
-      age: Number($('#regAge').value),
-      weight_kg: Number($('#regWeight').value),
-      height_cm: Number($('#regHeight').value),
-      hip_cm: Number($('#regHip').value),
-      waist_cm: Number($('#regWaist').value),
-      chest_cm: Number($('#regChest').value),
-      arm_cm: Number($('#regArm').value),
-      thigh_cm: Number($('#regThigh').value),
-      days_per_week: Number($('#regDays').value),
+      age: readOptionalNumber('#regAge'),
+      weight_kg: readOptionalNumber('#regWeight'),
+      height_cm: readOptionalNumber('#regHeight'),
+      hip_cm: readOptionalNumber('#regHip'),
+      waist_cm: readOptionalNumber('#regWaist'),
+      chest_cm: readOptionalNumber('#regChest'),
+      arm_cm: readOptionalNumber('#regArm'),
+      thigh_cm: readOptionalNumber('#regThigh'),
+      days_per_week: readOptionalNumber('#regDays'),
       injuries: chips,
       diet_goal: $('#regDietGoal').value,
       discipline: $$('#regDisciplineChips [data-disc].active').map((chip) => chip.dataset.disc),
       coach_name: $('#regCoachName').value.trim(),
-      coach_study_frequency: Number($('#regCoachFreq').value)
+      coach_study_frequency: readOptionalNumber('#regCoachFreq')
     };
+  }
+
+  function validateRegistration(data) {
+    const numericFields = [
+      ['Edad', 'regAge', data.age, 14, 99],
+      ['Peso', 'regWeight', data.weight_kg, 35, 250],
+      ['Altura', 'regHeight', data.height_cm, 120, 235],
+      ['Cadera', 'regHip', data.hip_cm, 40, 200],
+      ['Cintura', 'regWaist', data.waist_cm, 40, 200],
+      ['Pecho', 'regChest', data.chest_cm, 50, 200],
+      ['Brazo', 'regArm', data.arm_cm, 15, 80],
+      ['Muslo', 'regThigh', data.thigh_cm, 30, 120],
+      ['Días objetivo', 'regDays', data.days_per_week, 2, 7]
+    ];
+    const invalidNumber = numericFields.find(([, , value, min, max]) =>
+      value === null || value < min || value > max);
+    const invalidCoachFrequency = ![5, 8, 10].includes(data.coach_study_frequency);
+    if (!data.username || !data.coach_name || invalidNumber || invalidCoachFrequency) {
+      showAuthFeedback(
+        invalidNumber
+          ? `${invalidNumber[0]}: introduce un valor válido dentro del rango permitido.`
+          : invalidCoachFrequency
+            ? 'Selecciona una frecuencia de estudio válida para el Coach.'
+            : 'Completa tu nombre de usuario y el nombre de tu Coach.',
+        true
+      );
+      const field = invalidNumber
+        ? document.getElementById(invalidNumber[1])
+        : invalidCoachFrequency
+          ? document.getElementById('regCoachFreq')
+          : document.getElementById(!data.username ? 'regUsername' : 'regCoachName');
+      if (field) field.focus();
+      return false;
+    }
+    return true;
   }
 
   function profilePayload(user, data) {
@@ -449,7 +495,23 @@
       ['Pecho', measurement.chest_cm, 'cm'], ['Brazo', measurement.arm_cm, 'cm'],
       ['Muslo', measurement.thigh_cm, 'cm']
     ];
-    section.innerHTML = `<div class="glass-card"><div class="profile-hero"><div class="profile-avatar">${escapeHtml((profile.username || 'KL').slice(0, 2).toUpperCase())}</div><div class="profile-hero__info"><h2>${escapeHtml(profile.username || 'Atleta')}</h2><p>${escapeHtml(state.user.email || '')}</p></div></div><div class="stats-grid">${measures.map(([label, value, unit]) => `<div class="mini-stat"><span class="mini-stat__label">${label}</span><span class="mini-stat__val">${value == null ? '—' : `${escapeHtml(value)} ${unit}`}</span></div>`).join('')}</div><p class="card-desc">Edad: ${escapeHtml(profile.age || '—')} · Objetivo: ${escapeHtml(profile.days_per_week || 4)} días/semana · Coach: ${escapeHtml(profile.coach_name || 'Coach Vega')} (cada ${escapeHtml(profile.coach_study_frequency || 5} sesiones)</p><button id="signOutBtn" class="btn btn-secondary btn-block" type="button">Cerrar sesión</button></div>`;
+    const measureCards = measures.map(([label, value, unit]) => {
+      const displayValue = value == null ? '—' : `${escapeHtml(value)} ${unit}`;
+      return `<div class="mini-stat"><span class="mini-stat__label">${label}</span><span class="mini-stat__val">${displayValue}</span></div>`;
+    }).join('');
+    section.innerHTML = `
+      <div class="glass-card">
+        <div class="profile-hero">
+          <div class="profile-avatar">${escapeHtml((profile.username || 'KL').slice(0, 2).toUpperCase())}</div>
+          <div class="profile-hero__info">
+            <h2>${escapeHtml(profile.username || 'Atleta')}</h2>
+            <p>${escapeHtml(state.user.email || '')}</p>
+          </div>
+        </div>
+        <div class="stats-grid">${measureCards}</div>
+        <p class="card-desc">Edad: ${escapeHtml(profile.age || '—')} · Objetivo: ${escapeHtml(profile.days_per_week || 4)} días/semana · Coach: ${escapeHtml(profile.coach_name || 'Coach Vega')} (cada ${escapeHtml(profile.coach_study_frequency || 5)} sesiones)</p>
+        <button id="signOutBtn" class="btn btn-secondary btn-block" type="button">Cerrar sesión</button>
+      </div>`;
     $('#signOutBtn').addEventListener('click', signOut);
   }
 
@@ -714,6 +776,11 @@
   }
 
   function bindEvents() {
+    ['#loginForm', '#registerForm'].forEach((selector) => {
+      $(selector).addEventListener('invalid', () => {
+        showAuthFeedback('Revisa los campos marcados e inténtalo de nuevo.', true);
+      }, true);
+    });
     $('#authTabLogin').addEventListener('click', () => setAuthMode('login'));
     $('#authTabRegister').addEventListener('click', () => setAuthMode('register'));
     $('#regInjuriesChips').addEventListener('click', (event) => {
@@ -764,9 +831,10 @@
       const button = $('#registerSubmitBtn');
       button.disabled = true;
       try {
+        const onboarding = readRegistration();
+        if (!validateRegistration(onboarding)) return;
         const client = await clientPromise;
         state.client = client;
-        const onboarding = readRegistration();
         const result = await client.auth.signUp({
           email: $('#regEmail').value.trim(),
           password: $('#regPassword').value,
@@ -822,11 +890,157 @@
     });
   }
 
+  function initInteractiveBackground() {
+    const canvas = document.getElementById('bgParticlesCanvas');
+    if (!canvas) return;
+    const context = canvas.getContext('2d');
+    if (!context) return;
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const particles = Array.from({ length: 42 }, (_, index) => ({
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      vx: (Math.random() - 0.5) * 11,
+      vy: (Math.random() - 0.5) * 11,
+      radius: 1.1 + Math.random() * 1.4,
+      color: index % 2 ? '6, 182, 212' : '16, 185, 129'
+    }));
+    let width = 0;
+    let height = 0;
+    let scale = 1;
+    let pointerX = -1000;
+    let pointerY = -1000;
+    let pointerTargetX = pointerX;
+    let pointerTargetY = pointerY;
+    let lastFrame = 0;
+    let animationFrame = 0;
+
+    function resize() {
+      scale = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      particles.forEach((particle) => {
+        particle.x = Math.min(particle.x, width);
+        particle.y = Math.min(particle.y, height);
+      });
+    }
+
+    function drawWave(timestamp, offset, colorA, colorB) {
+      const gradient = context.createLinearGradient(0, 0, width, 0);
+      gradient.addColorStop(0, colorA);
+      gradient.addColorStop(0.52, colorB);
+      gradient.addColorStop(1, colorA);
+      const phase = timestamp * 0.00032 + offset;
+      const baseline = height * (0.54 + offset * 0.13);
+      context.beginPath();
+      for (let x = 0; x <= width + 10; x += 10) {
+        const y = baseline + Math.sin(x * 0.008 + phase) * 18 + Math.sin(x * 0.0035 - phase * 1.3) * 12;
+        if (x === 0) context.moveTo(x, y);
+        else context.lineTo(x, y);
+      }
+      context.strokeStyle = gradient;
+      context.lineWidth = 1.2;
+      context.globalAlpha = 0.28;
+      context.shadowColor = colorB;
+      context.shadowBlur = 14;
+      context.stroke();
+      context.globalAlpha = 1;
+      context.shadowBlur = 0;
+    }
+
+    function draw(timestamp) {
+      animationFrame = 0;
+      const delta = lastFrame ? Math.min((timestamp - lastFrame) / 1000, 0.05) : 0;
+      lastFrame = timestamp;
+      pointerX += (pointerTargetX - pointerX) * 0.055;
+      pointerY += (pointerTargetY - pointerY) * 0.055;
+      context.clearRect(0, 0, width, height);
+
+      drawWave(timestamp, 0.2, 'rgba(16, 185, 129, 0.02)', 'rgba(6, 182, 212, 0.38)');
+      drawWave(timestamp, 1.45, 'rgba(6, 182, 212, 0.02)', 'rgba(16, 185, 129, 0.28)');
+
+      const reach = 185;
+      particles.forEach((particle) => {
+        const dx = pointerX - particle.x;
+        const dy = pointerY - particle.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        if (distance < reach && distance > 1) {
+          const force = (1 - distance / reach) * 22 * delta;
+          particle.vx += (dx / distance) * force;
+          particle.vy += (dy / distance) * force;
+        }
+        particle.vx *= Math.pow(0.992, delta * 60);
+        particle.vy *= Math.pow(0.992, delta * 60);
+        particle.vx = Math.max(-22, Math.min(22, particle.vx));
+        particle.vy = Math.max(-22, Math.min(22, particle.vy));
+        particle.x += particle.vx * delta;
+        particle.y += particle.vy * delta;
+        if (particle.x < -12) particle.x = width + 12;
+        if (particle.x > width + 12) particle.x = -12;
+        if (particle.y < -12) particle.y = height + 12;
+        if (particle.y > height + 12) particle.y = -12;
+      });
+
+      for (let first = 0; first < particles.length; first++) {
+        const a = particles[first];
+        for (let second = first + 1; second < particles.length; second++) {
+          const b = particles[second];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const distance = Math.sqrt(dx * dx + dy * dy);
+          if (distance > 132) continue;
+          context.beginPath();
+          context.moveTo(a.x, a.y);
+          context.lineTo(b.x, b.y);
+          context.strokeStyle = `rgba(${a.color}, ${(1 - distance / 132) * 0.23})`;
+          context.lineWidth = 0.7;
+          context.stroke();
+        }
+      }
+
+      particles.forEach((particle) => {
+        context.beginPath();
+        context.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
+        context.fillStyle = `rgba(${particle.color}, 0.84)`;
+        context.shadowColor = `rgba(${particle.color}, 0.8)`;
+        context.shadowBlur = 12;
+        context.fill();
+      });
+      context.shadowBlur = 0;
+
+      if (!reducedMotion && !document.hidden) animationFrame = window.requestAnimationFrame(draw);
+    }
+
+    window.addEventListener('pointermove', (event) => {
+      pointerTargetX = event.clientX;
+      pointerTargetY = event.clientY;
+    }, { passive: true });
+    window.addEventListener('pointerleave', () => {
+      pointerTargetX = -1000;
+      pointerTargetY = -1000;
+    }, { passive: true });
+    window.addEventListener('resize', resize, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && !reducedMotion && !animationFrame) {
+        lastFrame = 0;
+        animationFrame = window.requestAnimationFrame(draw);
+      }
+    });
+
+    resize();
+    animationFrame = window.requestAnimationFrame(draw);
+  }
+
   async function init() {
-    bindEvents();
-    configureNavigation();
-    setAuthMode('login');
     try {
+      initInteractiveBackground();
+      showSignedOut();
+      bindEvents();
+      configureNavigation();
+      setAuthMode('login');
       state.client = await clientPromise;
       state.client.auth.onAuthStateChange((event, session) => {
         if (event === 'SIGNED_OUT') showSignedOut();

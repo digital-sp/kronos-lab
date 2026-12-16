@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://bnzhtepezazsfejyhgsh.supabase.co wss://bnzhtepezazsfejyhgsh.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; script-src-elem 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://bnzhtepezazsfejyhgsh.supabase.co wss://bnzhtepezazsfejyhgsh.supabase.co https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'self' https://*.supabase.co;">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="theme-color" content="#06080C">
   <meta name="robots" content="index, follow">
@@ -50,7 +50,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=5">
+  <link rel="stylesheet" href="./styles.css?v=6">
 </head>
 <body>
   <div class="bg-fx" aria-hidden="true">
@@ -60,13 +60,27 @@
   </div>
 
   <!-- AUTHENTICATION / ONBOARDING VIEW -->
-  <div id="authScreen" class="auth-screen hidden">
+  <div id="authScreen" class="auth-screen">
     <div class="auth-container">
       <div class="auth-brand">
-        <div class="brand-mark brand-mark--lg" aria-hidden="true">K</div>
-        <div>
-          <span class="brand-eyebrow">KRONOS LAB · CLOUD</span>
-          <h1 class="auth-brand__title">Laboratorio Atlético</h1>
+        <div class="brand-mark brand-mark--lg brand-mark--auth" aria-hidden="true">
+          <svg class="auth-logo" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="kronosLogoGradient" x1="13" y1="12" x2="60" y2="62" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#10B981"/>
+                <stop offset="1" stop-color="#06B6D4"/>
+              </linearGradient>
+            </defs>
+            <circle class="auth-logo__arc" cx="36" cy="36" r="29" stroke="url(#kronosLogoGradient)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="133 50" transform="rotate(-42 36 36)"/>
+            <path d="M26 19V53M48 20L28 36L50 53" stroke="url(#kronosLogoGradient)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M12 37H22L27 30L33 45L39 26L44 37H59" stroke="url(#kronosLogoGradient)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="59" cy="37" r="2.5" fill="#06B6D4"/>
+          </svg>
+        </div>
+        <div class="auth-brand__copy">
+          <span class="brand-eyebrow">SISTEMA DE ENTRENAMIENTO · CLOUD</span>
+          <h1 class="auth-brand__title">KRONOS LAB</h1>
+          <p class="auth-brand__subtitle">Entrena con precisión. Supera tus límites.</p>
         </div>
       </div>
 
@@ -82,7 +96,7 @@
         <form id="loginForm" class="auth-form" autocomplete="on">
           <div class="form-group">
             <label class="form-label" for="loginEmail">Email</label>
-            <input id="loginEmail" class="input-field" type="email" placeholder="atleta@kronoslab.com" required autocomplete="email">
+            <input id="loginEmail" class="input-field" type="email" placeholder="tu@email.com" required autocomplete="email">
           </div>
           <div class="form-group">
             <label class="form-label" for="loginPassword">Contraseña</label>
@@ -626,6 +640,6 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <script src="./data/exercises.js"></script>
-  <script src="./app.js?v=3"></script>
+  <script src="./app.js?v=8"></script>
 </body>
 </html>
