@@ -99,12 +99,32 @@
     clearAuthFeedback();
   }
 
-  function showSignedOut(message) {
+  function showSignedOut(message, isError) {
     state.user = null;
     state.profile = null;
-    $('#app').classList.add('hidden');
-    $('#authScreen').classList.remove('hidden');
-    if (message) showAuthFeedback(message, false);
+    state.measurements = null;
+    state.routines = [];
+    state.logs = [];
+    state.activeTab = 'home';
+    state.selectedInjuries.clear();
+    state.selectedDisciplines.clear();
+    state.routineDraft = null;
+    state.workoutStartedAt = null;
+    if (appRoot) appRoot.classList.add('hidden');
+    if (authScreen) authScreen.classList.remove('hidden');
+    ['#loginForm', '#registerForm'].forEach((selector) => {
+      const form = $(selector);
+      if (form) form.reset();
+    });
+    $$('#regInjuriesChips [data-injury]').forEach((chip) => {
+      chip.classList.toggle('active', chip.dataset.injury === 'Ninguna');
+    });
+    $$('#regDisciplineChips [data-disc]').forEach((chip) => chip.classList.remove('active'));
+    $$('.coach-preset-btn').forEach((button) => {
+      button.classList.toggle('active', button.dataset.coach === $('#regCoachName').value);
+    });
+    setAuthMode('login');
+    if (message) showAuthFeedback(message, isError);
   }
 
   function readRegistration() {
@@ -748,21 +768,53 @@
     renderHome();
   }
 
-  async function activateSession(session) {
+  async function activateSession(session, onboarding, verifiedUser) {
     if (!session || !session.user) {
       showSignedOut();
-      return;
+      throw new Error('No hay una sesión activa de Supabase.');
     }
-    state.user = session.user;
+    let user = verifiedUser;
+    if (!user) {
+      const userResult = await state.client.auth.getUser();
+      if (userResult.error || !userResult.data.user ||
+        userResult.data.user.id !== session.user.id) {
+        let signOutError = null;
+        try {
+          const signOutResult = await state.client.auth.signOut();
+          signOutError = signOutResult.error;
+        } finally {
+          showSignedOut();
+        }
+        if (userResult.error) throw userResult.error;
+        if (signOutError) throw signOutError;
+        throw new Error('La sesión ya no es válida. Inicia sesión de nuevo.');
+      }
+      user = userResult.data.user;
+    }
+    if (user.id !== session.user.id) {
+      let signOutError = null;
+      try {
+        const signOutResult = await state.client.auth.signOut();
+        signOutError = signOutResult.error;
+      } finally {
+        showSignedOut();
+      }
+      if (signOutError) throw signOutError;
+      throw new Error('La sesión ya no es válida. Inicia sesión de nuevo.');
+    }
+
+    state.user = user;
     try {
-      await hydrateProfile(session.user);
+      if (onboarding) await saveRegistration(state.user, onboarding);
+      await hydrateProfile(state.user);
       await loadCloudData();
       configureNavigation();
-      $('#authScreen').classList.add('hidden');
-      $('#app').classList.remove('hidden');
+      authScreen.classList.add('hidden');
+      appRoot.classList.remove('hidden');
       renderTabs('home');
     } catch (error) {
-      showSignedOut(`No se pudieron cargar tus datos: ${errorMessage(error)}`);
+      showSignedOut();
+      throw error;
     }
   }
 
@@ -817,6 +869,7 @@
           password: $('#loginPassword').value
         });
         if (result.error) throw result.error;
+        if (!result.data.session) throw new Error('El inicio de sesión no devolvió una sesión activa.');
         await activateSession(result.data.session);
       } catch (error) {
         showAuthFeedback(errorMessage(error), true);
@@ -841,9 +894,11 @@
           options: { data: onboarding }
         });
         if (result.error) throw result.error;
-        if (result.data.session) {
-          await saveRegistration(result.data.user, onboarding);
-          await activateSession(result.data.session);
+        const sessionResult = await client.auth.getSession();
+        if (sessionResult.error) throw sessionResult.error;
+        const session = sessionResult.data.session;
+        if (session && result.data.user && session.user.id === result.data.user.id) {
+          await activateSession(session, onboarding);
         } else {
           showAuthFeedback('Cuenta creada. Confirma tu email y después inicia sesión para guardar tu ficha en la nube.', false);
           setAuthMode('login');
@@ -1044,12 +1099,33 @@
       state.client = await clientPromise;
       state.client.auth.onAuthStateChange((event, session) => {
         if (event === 'SIGNED_OUT') showSignedOut();
-        if (event === 'SIGNED_IN' && session) window.setTimeout(() => activateSession(session), 0);
       });
       const result = await state.client.auth.getSession();
-      if (result.error) throw result.error;
-      if (result.data.session) await activateSession(result.data.session);
-      else showSignedOut();
+      const userResult = await state.client.auth.getUser();
+      const session = result.data ? result.data.session : null;
+      if (userResult.error || !userResult.data.user) {
+        const signOutResult = await state.client.auth.signOut();
+        showSignedOut();
+        if (signOutResult.error) throw signOutResult.error;
+        if (session && userResult.error) {
+          showAuthFeedback(`No se pudo validar la sesión: ${errorMessage(userResult.error)}`, true);
+        }
+        return;
+      }
+      if (result.error) {
+        const signOutResult = await state.client.auth.signOut();
+        showSignedOut();
+        if (signOutResult.error) throw signOutResult.error;
+        showAuthFeedback(`No se pudo recuperar la sesión: ${errorMessage(result.error)}`, true);
+        return;
+      }
+      if (session && session.user.id === userResult.data.user.id) {
+        await activateSession(session, null, userResult.data.user);
+      } else {
+        const signOutResult = await state.client.auth.signOut();
+        showSignedOut();
+        if (signOutResult.error) throw signOutResult.error;
+      }
     } catch (error) {
       showSignedOut();
       showAuthFeedback(`No se pudo conectar con Supabase: ${errorMessage(error)}`, true);
