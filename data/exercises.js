@@ -1,11 +1,11 @@
 window.KRONOS_DEFAULTS = (function () {
-  const MUSCLE_GROUPS = ['Pecho', 'Espalda', 'Pierna', 'Hombro', 'Bíceps', 'Tríceps', 'Core', 'Cardio / Combate'];
-  const DISCIPLINES = ['Fuerza', 'Funcional', 'Combate'];
+  const MUSCLE_GROUPS = ['Pecho', 'Espalda', 'Hombro', 'Bíceps', 'Tríceps', 'Cuádriceps', 'Isquios', 'Glúteo', 'Pierna', 'Core', 'Cardio / Combate'];
+  const DISCIPLINES = ['Fuerza / Hipertrofia', 'Combate', 'Funcional', 'Cardio'];
   const SPACES = {
-    gym: 'Gimnasio completo',
+    gym: 'Gimnasio',
     box: 'Box / Tatami',
-    home: 'Casa (mancuernas/bandas)',
-    park: 'Sin material / Parque'
+    home: 'Casa',
+    park: 'Parque / Libre'
   };
 
   function ex(id, name, muscle, equipment, discipline, spaces, anim, steps) {
@@ -383,6 +383,48 @@ window.KRONOS_DEFAULTS = (function () {
       'Inclina el cuerpo a 45° con brazos bloqueados o flexionados.',
       'Da zancadas potentes empujando desde el antepié.',
       'Mantén espalda neutra y ritmo constante.'
+    ]),
+
+    // --- CARDIO (8 esenciales) ---
+    ex('ex-rodaje-continuo', 'Rodaje continuo en exterior / cinta', 'Cardio / Combate', 'Peso corporal', 'Cardio', ['gym', 'park', 'home'], 'squat', [
+      'Mantén cadencia constante y postura erguida sin tensar hombros.',
+      'Respira de forma rítmica manteniendo un esfuerzo aeróbico sostenible.',
+      'Aterriza suave bajo tu centro de gravedad.'
+    ]),
+    ex('ex-series-intervalos', 'Series de velocidad / Intervalos HIIT', 'Cardio / Combate', 'Peso corporal', 'Cardio', ['gym', 'park', 'box'], 'squat', [
+      'Calienta 10 minutos antes de iniciar las series intensas.',
+      'Corre o pedalea 30-60s al 85-95% y recupera 60-90s suave.',
+      'Mantén técnica limpia evitando encorvarte en fatiga.'
+    ]),
+    ex('ex-zona2-bici', 'Cardio Zona 2 en bicicleta / elíptica', 'Cardio / Combate', 'Máquina', 'Cardio', ['gym', 'home'], 'squat', [
+      'Ajusta altura del sillín para extender casi por completo la pierna.',
+      'Mantén pulso en Zona 2 (65-75% FCmax, ritmo conversacional).',
+      'Pedalea de forma fluida durante 30-45 minutos.'
+    ]),
+    ex('ex-remo-indoor', 'Remo indoor (Concept2 / Ergómetro)', 'Cardio / Combate', 'Máquina', 'Cardio', ['gym', 'box'], 'pull', [
+      'Empuja primero con piernas, inclina torso y termina tirando con brazos.',
+      'Vuelve extendiendo brazos, inclinando torso y flexionando rodillas.',
+      'Mantén espalda neutra en cada palada.'
+    ]),
+    ex('ex-comba-resistencia', 'Comba continua / Intervalos 3x3', 'Cardio / Combate', 'Comba', 'Cardio', ['box', 'home', 'park', 'gym'], 'squat', [
+      'Salto mínimo suficiente para pasar la cuerda.',
+      'Codos pegados y giro desde las muñecas.',
+      'Alterna ritmo continuo o intervalos 40s trabajo / 20s descanso.'
+    ]),
+    ex('ex-assault-bike', 'Air Bike / Assault Bike intervalos', 'Cardio / Combate', 'Máquina', 'Cardio', ['gym', 'box'], 'punch', [
+      'Coordina empuje y tracción de brazos con pedalada explosiva.',
+      'Realiza sprints de 15-20s con recuperación activa de 40s.',
+      'Controla la respiración nasal entre intervalos.'
+    ]),
+    ex('ex-caminata-inclinada', 'Caminata rápida inclinada (Zona 2)', 'Cardio / Combate', 'Máquina', 'Cardio', ['gym'], 'squat', [
+      'Inclinación 8-12% a velocidad moderada sin agarrarte a los laterales.',
+      'Activa glúteos y mantén zancada firme.',
+      'Ideal para quema de grasa sin impacto articular.'
+    ]),
+    ex('ex-fartlek-parque', 'Fartlek / Cambios de ritmo al aire libre', 'Cardio / Combate', 'Peso corporal', 'Cardio', ['park'], 'squat', [
+      'Alterna 2 minutos de trote cómodo con 1 minuto a ritmo fuerte.',
+      'Adapta los cambios según terreno y sensaciones.',
+      'Enfría con 5 minutos de caminata al terminar.'
     ])
   ];
 

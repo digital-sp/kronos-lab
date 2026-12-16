@@ -1,10 +1,11 @@
-const CACHE_NAME = 'kronos-lab-cache-v3';
+const CACHE_NAME = 'kronos-lab-cache-v5';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './styles.css?v=3',
-  './app.js?v=3',
-  './data/exercises.js',
+  './styles.css?v=5',
+  './supabase-config.js?v=5',
+  './app.js?v=5',
+  './data/exercises.js?v=5',
   './manifest.json',
   './kronos-lab-preview.png',
   './icons/icon.svg',
@@ -37,7 +38,18 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const requestUrl = new URL(event.request.url);
-  if (requestUrl.origin !== self.location.origin) return;
+
+  // Bypass cache completely for Supabase API & Auth requests
+  if (requestUrl.hostname.includes('supabase.co')) {
+    event.respondWith(fetch(event.request));
+    return;
+  }
+
+  // Bypass cache for external CDN scripts (allow fresh load or browser cache)
+  if (requestUrl.origin !== self.location.origin) {
+    event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
+    return;
+  }
 
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
