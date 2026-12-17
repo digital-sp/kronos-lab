@@ -41,7 +41,7 @@
   function exerciseMediaHtml(exercise, className, frame) {
     const media = exerciseMedia(exercise, frame);
     const fallback = media.fallbackUrl || '';
-    return `<img class="${className || 'exercise-media'}" src="${escapeHtml(media.url)}" alt="${escapeHtml(exercise.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${escapeHtml(fallback)}'">`;
+    return `<img class="${className || 'exercise-media'}" src="${escapeHtml(media.url)}" alt="${escapeHtml(exercise.name)}" loading="lazy" decoding="async" data-fallback="${escapeHtml(fallback)}">`;
   }
 
   function saveDraftSession() {
@@ -392,6 +392,7 @@
     $$('.tab-view').forEach((view) => {
       const visible = view.id === ids[tab];
       view.classList.toggle('active', visible);
+      view.classList.toggle('hidden', !visible);
       view.hidden = !visible;
     });
     $('#headerTitle').textContent = labels[tab] || 'KRONOS LAB';
@@ -850,10 +851,16 @@
     const selected = new Set(disciplines);
     return `
       ${selected.has('Fuerza / Hipertrofia') ? `<div class="coach-questionnaire__section"><h4>Fuerza / Hipertrofia</h4>
-        <label class="form-label">Enfoque<select id="coachStrengthFocus" class="input-field select-field" required><option value="">Selecciona...</option><option>Fuerza máxima</option><option>Hipertrofia</option><option>Fuerza-Hipertrofia</option></select></label>
-        <label class="form-label">Grupos musculares objetivo (selección múltiple)<select id="coachStrengthMuscles" class="input-field" multiple required><option>Pecho</option><option>Espalda</option><option>Cuádriceps</option><option>Isquios / Glúteo</option><option>Hombro</option><option>Brazos</option><option>Core</option><option>Full Body</option></select></label>
-        <label class="form-label">Duración<select id="coachDuration" class="input-field select-field" required><option value="">Selecciona...</option><option>30</option><option>45</option><option>60</option><option>75+</option></select></label>
-        <label class="form-label">RIR objetivo<input id="coachRir" class="input-field" type="number" min="0" max="5" step="0.5" required></label>
+        <label class="form-label">Bloque / distribución<select id="coachStrengthDistribution" class="input-field select-field" required><option value="">Selecciona...</option><option>Torso</option><option>Pierna</option><option>Full Body (Torso + Pierna)</option><option>Grupos específicos</option></select></label>
+        <div id="coachStrengthGroupsWrap" class="coach-group-chips hidden">
+          <span class="form-label">Grupos específicos (obligatorio)</span>
+          <div id="coachStrengthGroupChips" class="chip-select-group">
+            ${['Pecho', 'Espalda', 'Hombro', 'Brazos', 'Cuádriceps', 'Isquios / Glúteo', 'Core'].map((group) =>
+              `<button type="button" class="select-chip" data-strength-group="${escapeHtml(group)}">${escapeHtml(group)}</button>`).join('')}
+          </div>
+        </div>
+        <label class="form-label">Objetivo<select id="coachStrengthObjective" class="input-field select-field" required><option value="">Selecciona...</option><option>Fuerza máxima</option><option>Hipertrofia</option><option>Fuerza-Hipertrofia</option></select></label>
+        <label class="form-label">Tiempo estimado<select id="coachDuration" class="input-field select-field" required><option value="">Selecciona...</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="75">75+ min</option></select></label>
       </div>` : ''}
       ${selected.has('Combate') ? `<div class="coach-questionnaire__section"><h4>Combate</h4>
         <label class="form-label">Deporte<select id="coachCombatSport" class="input-field select-field" required><option value="">Selecciona...</option><option>Boxeo</option><option>Muay Thai</option><option>Kickboxing</option><option>MMA</option><option>BJJ / Grappling</option><option>Lucha</option></select></label>
@@ -878,11 +885,11 @@
     };
     const params = { disciplines };
     if (disciplines.includes('Fuerza / Hipertrofia')) {
-      const muscles = $('#coachStrengthMuscles');
-      params.strengthFocus = value('coachStrengthFocus');
-      params.strengthMuscles = muscles ? Array.from(muscles.selectedOptions).map((option) => option.value) : [];
+      params.strengthDistribution = value('coachStrengthDistribution');
+      params.strengthObjective = value('coachStrengthObjective');
+      params.strengthGroups = $$('#coachStrengthGroupChips [data-strength-group].active')
+        .map((button) => button.dataset.strengthGroup);
       params.duration = value('coachDuration');
-      params.rir = value('coachRir');
     }
     if (disciplines.includes('Combate')) {
       params.combatSport = value('coachCombatSport');
@@ -902,11 +909,14 @@
 
   function validateCoachParams(params) {
     const required = [];
+    if (!params.disciplines.length) required.push('al menos una disciplina');
     if (params.disciplines.includes('Fuerza / Hipertrofia')) {
-      if (!params.strengthFocus) required.push('enfoque de fuerza');
-      if (!params.strengthMuscles.length) required.push('grupos musculares objetivo');
+      if (!params.strengthDistribution) required.push('bloque / distribución');
+      if (params.strengthDistribution === 'Grupos específicos' && !params.strengthGroups.length) {
+        required.push('grupos específicos');
+      }
+      if (!params.strengthObjective) required.push('objetivo de fuerza');
       if (!params.duration) required.push('duración');
-      if (params.rir === '') required.push('RIR objetivo');
     }
     if (params.disciplines.includes('Combate')) {
       if (!params.combatSport) required.push('deporte de combate');
@@ -926,24 +936,93 @@
 
   function generateCoachRoutine(params, profile) {
     const injuries = Array.isArray(profile && profile.injuries) ? profile.injuries : [];
+    const upperMuscles = new Set(['Pecho', 'Espalda', 'Hombro', 'Bíceps', 'Tríceps']);
+    const lowerMuscles = new Set(['Cuádriceps', 'Isquios', 'Glúteo', 'Pierna', 'Core']);
+    const specificGroupMatches = (exercise, group) => {
+      if (group === 'Pecho') return exercise.muscle === 'Pecho';
+      if (group === 'Espalda') return exercise.muscle === 'Espalda';
+      if (group === 'Hombro') return exercise.muscle === 'Hombro';
+      if (group === 'Brazos') return ['Bíceps', 'Tríceps'].includes(exercise.muscle);
+      if (group === 'Cuádriceps') return exercise.muscle === 'Cuádriceps' ||
+        (/sentadilla|prensa|cuádriceps|extensión/i.test(exercise.name) && exercise.muscle === 'Pierna');
+      if (group === 'Isquios / Glúteo') return ['Isquios', 'Glúteo'].includes(exercise.muscle) ||
+        (/peso muerto|curl femoral|hip thrust|glúteo|isquio/i.test(exercise.name) && exercise.muscle === 'Pierna');
+      if (group === 'Core') return exercise.muscle === 'Core';
+      return false;
+    };
+    const strengthMatches = (exercise) => {
+      if (params.strengthDistribution === 'Torso') return upperMuscles.has(exercise.muscle);
+      if (params.strengthDistribution === 'Pierna') return lowerMuscles.has(exercise.muscle);
+      if (params.strengthDistribution === 'Grupos específicos') {
+        return params.strengthGroups.some((group) => specificGroupMatches(exercise, group));
+      }
+      return true;
+    };
+    const combatMatches = (exercise) => {
+      const name = exercise.name.toLowerCase();
+      const sport = params.combatSport;
+      const focus = params.combatFocus;
+      const sportMatch = sport === 'Boxeo' ? /saco|sombra|comba|golpe|agilidad/.test(name) :
+        sport === 'Muay Thai' || sport === 'Kickboxing' ? /sombra|saco|patada|clinch|rodilla/.test(name) :
+        sport === 'MMA' ? /sprawl|clinch|saco|sombra|agarre|escape/.test(name) :
+        sport === 'BJJ / Grappling' ? /sprawl|escape|agarre|cadera/.test(name) :
+        sport === 'Lucha' ? /sprawl|agarre|cuello|escape/.test(name) : true;
+      const focusMatch = focus === 'Potencia explosiva' ? /potencia|explosiva|medball|sprawl/.test(name) :
+        focus === 'Resistencia por asaltos' ? /asalto|sombra|saco|comba|circuito/.test(name) :
+        focus === 'Fuerza de agarre / isometría' ? /agarre|toalla|hollow|cuello/.test(name) :
+        focus === 'Velocidad / Footwork' ? /agilidad|sombra|comba/.test(name) :
+        focus === 'Descarga pre-combate' ? /sombra|plancha|hollow|movilidad/.test(name) : true;
+      return sportMatch && focusMatch;
+    };
+    const functionalMatches = (exercise) => {
+      const name = exercise.name.toLowerCase();
+      if (params.functionalMode === 'HYROX / Cross-training') {
+        return /swing|thruster|burpee|cajón|granjero|trineo|wall|remo|rodaje/.test(name);
+      }
+      if (params.functionalMode === 'Calistenia') {
+        return /flexión|plancha|oso|hollow|mountain|burpee|pica/.test(name);
+      }
+      if (params.functionalMode === 'Kettlebell') return /kettlebell|turkish|levantamiento turco/.test(name);
+      if (params.functionalMode === 'Atlético') return /thruster|trineo|cajón|burpee|wall/.test(name);
+      return true;
+    };
+    const cardioMatches = (exercise) => {
+      const name = exercise.name.toLowerCase();
+      if (params.cardioMode === 'Running') return /rodaje|fartlek|velocidad|intervalos/.test(name);
+      if (params.cardioMode === 'Ciclismo') return /bici|bicicleta|ciclismo/.test(name);
+      if (params.cardioMode === 'Remo') return /remo/.test(name);
+      if (params.cardioMode === 'Natación') return /natación|swim/.test(name);
+      if (params.cardioMode === 'Ergómetros') return /remo|bike|air bike|bici/.test(name);
+      return true;
+    };
     const pool = DEFAULTS.INITIAL_EXERCISES.filter((exercise) =>
       params.disciplines.some((discipline) =>
         exercise.discipline === discipline ||
         (discipline === 'Fuerza / Hipertrofia' && exercise.discipline === 'Fuerza')) &&
-      !isInjuryRestricted(exercise, injuries));
-    const strength = params.strengthFocus === 'Fuerza máxima' ? { sets: 5, reps: 3, restSec: 180 } :
-      params.strengthFocus === 'Hipertrofia' ? { sets: 4, reps: 10, restSec: 90 } :
+      !isInjuryRestricted(exercise, injuries) &&
+      (exercise.discipline !== 'Fuerza' || strengthMatches(exercise)) &&
+      (exercise.discipline !== 'Combate' || combatMatches(exercise)) &&
+      (exercise.discipline !== 'Funcional' || functionalMatches(exercise)) &&
+      (exercise.discipline !== 'Cardio' || cardioMatches(exercise)));
+    const strength = params.strengthObjective === 'Fuerza máxima' ? { sets: 5, reps: 3, restSec: 180 } :
+      params.strengthObjective === 'Hipertrofia' ? { sets: 4, reps: 10, restSec: 90 } :
       { sets: 4, reps: 6, restSec: 120 };
-    const selected = pool.slice(0, params.disciplines.length > 1 ? 8 : 6).map((exercise, index) => {
+    const duration = Number(params.duration) || 45;
+    const maxExercises = duration <= 30 ? 4 : duration <= 45 ? 5 : duration <= 60 ? 7 : 9;
+    const selected = pool.slice(0, maxExercises).map((exercise, index) => {
       const isStrength = exercise.discipline === 'Fuerza';
       const isCombat = exercise.discipline === 'Combate';
-      const config = isStrength ? strength : isCombat ? { sets: 3, reps: 5, restSec: 60 } : { sets: 3, reps: 12, restSec: 45 };
+      const durationSets = duration <= 30 ? 3 : duration <= 45 ? 3 : duration <= 60 ? 4 : 5;
+      const config = isStrength ? Object.assign({}, strength, {
+        sets: Math.min(strength.sets, durationSets)
+      }) : isCombat ? { sets: Math.min(3, durationSets), reps: params.rounds ? Math.max(3, Number(params.rounds)) : 5, restSec: 60 } :
+        { sets: durationSets, reps: params.functionalStructure === 'AMRAP' ? 12 : 10, restSec: params.cardioZone === 'Zona 2 Base aeróbica' ? 30 : 45 };
       return Object.assign({ exerciseId: exercise.id, name: exercise.name, order: index }, config);
     });
     const rationale = params.disciplines.length > 1
       ? 'Se priorizan patrones neurales y multiarticulares, luego trabajo analítico; las disciplinas concurrentes se separan por intensidad para reducir la interferencia.'
       : 'Se aplica una secuencia multiarticular antes que analítica, con volumen, repeticiones y descansos acordes al objetivo seleccionado.';
-    return { exercises: selected, rationale, params };
+    return { exercises: selected, rationale: `${rationale} Tiempo objetivo: ${duration} min.`, params };
   }
 
   function openRoutineEditor(routine) {
@@ -959,6 +1038,22 @@
     let selectedInjuries = Array.isArray(state.profile.injuries) ? state.profile.injuries : [];
 
     function renderEditor() {
+      function syncCoachState() {
+        const warning = $('#coachValidationWarning');
+        const button = $('#generateRoutineBtn');
+        const distribution = $('#coachStrengthDistribution');
+        const groupsWrap = $('#coachStrengthGroupsWrap');
+        if (groupsWrap && distribution) {
+          groupsWrap.classList.toggle('hidden', distribution.value !== 'Grupos específicos');
+        }
+        if (!warning || !button) return;
+        const missing = validateCoachParams(readCoachParams(draft.disciplines));
+        button.disabled = missing.length > 0;
+        warning.textContent = missing.length
+          ? `Completa estos campos obligatorios: ${missing.join(', ')}.`
+          : 'Todo listo: se generará una rutina solo al pulsar el botón final.';
+      }
+
       const selected = new Set(draft.exercises.map((item) => item.exerciseId));
       const recommendations = filteredExercises(search, disciplineFilter, selectedInjuries)
         .filter((exercise) => (!equipmentFilter || exercise.equipment === equipmentFilter) &&
@@ -981,7 +1076,7 @@
         <div class="form-group"><span class="form-label">Disciplinas (puedes combinar)</span><div class="discipline-grid">${disciplines}</div></div>
         <div class="chip-select-group"><button class="select-chip ${mode === 'ai' ? 'active' : ''}" type="button" data-builder-mode="ai">Generar con Coach IA</button><button class="select-chip ${mode === 'manual' ? 'active' : ''}" type="button" data-builder-mode="manual">Crear manualmente</button></div>
         <p class="card-desc">${mode === 'ai' ? 'El Coach propone ejercicios compatibles con tu entorno y filtra las restricciones indicadas en tu perfil.' : 'Las recomendaciones aparecen primero; debajo tienes el catálogo completo para elegir.'}</p>
-        ${mode === 'ai' ? `${coachQuestionnaireHtml(draft.disciplines)}<p class="card-desc">Plan orientativo. No sustituye criterio médico, fisioterapéutico ni nutricional.</p><button id="generateRoutineBtn" class="btn btn-secondary btn-block" type="button">Generar con Coach IA</button>` : ''}
+        ${mode === 'ai' ? `${coachQuestionnaireHtml(draft.disciplines)}<p id="coachValidationWarning" class="coach-validation-warning" role="status">Completa los campos obligatorios para habilitar la generación.</p><p class="card-desc">Plan orientativo. No sustituye criterio médico, fisioterapéutico ni nutricional.</p><button id="generateRoutineBtn" class="btn btn-secondary btn-block" type="button" disabled>Generar rutina con estos datos</button>` : ''}
         <div class="form-group"><label class="form-label" for="exerciseSearch">Catálogo de ejercicios</label><input id="exerciseSearch" class="input-field" type="search" value="${escapeHtml(search)}" placeholder="Buscar por ejercicio, grupo o equipo"></div>
         <div class="selector-filter-row">
           <select id="equipmentFilter" class="input-field select-field"><option value="">Todo el Equipamiento</option>${Array.from(new Set(state.exercises.map((item) => item.equipment))).sort().map((item) => `<option ${equipmentFilter === item ? 'selected' : ''}>${escapeHtml(item)}</option>`).join('')}</select>
@@ -1006,6 +1101,15 @@
           mode = button.dataset.builderMode;
           renderEditor();
         }));
+        $$('#modalBody [data-strength-group]').forEach((button) => button.addEventListener('click', () => {
+          button.classList.toggle('active');
+          syncCoachState();
+        }));
+        $$('#modalBody input, #modalBody select').forEach((element) => {
+          element.addEventListener('input', syncCoachState);
+          element.addEventListener('change', syncCoachState);
+        });
+        syncCoachState();
         const equipmentSelect = $('#equipmentFilter');
         const muscleSelect = $('#muscleFilter');
         if (equipmentSelect) equipmentSelect.addEventListener('change', (event) => {
@@ -1038,7 +1142,7 @@
           const frameTwo = exerciseMedia(exercise, 2);
           let frame = 1;
           openModal(exercise.name, `
-            <div class="exercise-detail-hero"><img id="exerciseDetailMedia" class="exercise-media exercise-media--large" src="${escapeHtml(media.url)}" alt="${escapeHtml(exercise.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${escapeHtml(media.fallbackUrl)}'"></div>
+            <div class="exercise-detail-hero"><img id="exerciseDetailMedia" class="exercise-media exercise-media--large" src="${escapeHtml(media.url)}" alt="${escapeHtml(exercise.name)}" loading="lazy" decoding="async" data-fallback="${escapeHtml(media.fallbackUrl)}"></div>
             <button id="toggleExercisePoseBtn" class="btn btn-secondary btn-block" type="button">Ver pose final</button>
             <p class="card-desc"><strong>Grupo:</strong> ${escapeHtml(exercise.muscle)} · <strong>Equipo:</strong> ${escapeHtml(exercise.equipment)}</p>
             <p class="card-desc"><strong>Pasos técnicos:</strong></p>
@@ -1512,6 +1616,13 @@
   }
 
   function bindEvents() {
+    document.addEventListener('error', (event) => {
+      const image = event.target;
+      if (!image || image.tagName !== 'IMG' || !image.dataset.fallback) return;
+      image.onerror = null;
+      image.src = image.dataset.fallback;
+      image.dataset.fallback = '';
+    }, true);
     ['#loginForm', '#registerForm'].forEach((selector) => {
       $(selector).addEventListener('invalid', () => {
         showAuthFeedback('Revisa los campos marcados e inténtalo de nuevo.', true);
@@ -1890,6 +2001,11 @@
 
   async function init() {
     try {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./service-worker.js').catch((error) => {
+          console.error('No se pudo registrar el service worker:', error);
+        });
+      }
       initInteractiveBackground();
       showSignedOut();
       bindEvents();

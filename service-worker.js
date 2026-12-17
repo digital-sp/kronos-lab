@@ -1,11 +1,11 @@
-const CACHE_NAME = 'kronos-lab-cache-v6';
+const CACHE_NAME = 'kronos-lab-cache-v7';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './styles.css?v=7',
+  './styles.css?v=8',
   './supabase-config.js?v=6',
-  './app.js?v=10',
-  './data/exercises.js?v=6',
+  './app.js?v=11',
+  './data/exercises.js?v=7',
   './manifest.json',
   './kronos-lab-preview.png',
   './icons/icon.svg',
@@ -18,20 +18,22 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_TO_CACHE))
   );
-  self.skipWaiting();
+  event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
+    Promise.all([
+      caches.keys().then((keys) =>
       Promise.all(
         keys
           .filter((key) => key !== CACHE_NAME)
           .map((key) => caches.delete(key))
       )
-    )
+      ),
+      self.clients.claim()
+    ])
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
@@ -67,37 +69,36 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        fetch(event.request)
-          .then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
-              caches.open(CACHE_NAME).then((cache) => {
-                cache.put(event.request, networkResponse.clone());
-              });
-            }
-          })
-          .catch(() => {});
-        return cachedResponse;
-      }
+  const isCoreAsset = requestUrl.pathname.endsWith('/index.html') ||
+    requestUrl.pathname.endsWith('/styles.css') ||
+    requestUrl.pathname.endsWith('/app.js') ||
+    requestUrl.pathname.endsWith('/data/exercises.js');
 
-      return fetch(event.request)
+  if (event.request.mode === 'navigate' || isCoreAsset) {
+    event.respondWith(
+      fetch(event.request)
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, responseClone);
-            });
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, networkResponse.clone()));
           }
           return networkResponse;
         })
-        .catch(() => {
-          if (event.request.mode === 'navigate') {
-            return caches.match('./index.html');
-          }
-          return new Response('', { status: 503, statusText: 'Offline' });
-        });
+        .catch(() =>
+          caches.match(event.request).then((cachedResponse) =>
+            cachedResponse || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.match(event.request).then((cachedResponse) => {
+      const networkResponse = fetch(event.request).then((response) => {
+        if (response && response.status === 200) {
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, response.clone()));
+        }
+        return response;
+      }).catch(() => null);
+      return cachedResponse || networkResponse;
     })
   );
 });
