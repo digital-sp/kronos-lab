@@ -42,16 +42,108 @@
   }
 
   const mediaProvider = DEFAULTS && DEFAULTS.EXERCISE_MEDIA_PROVIDER;
+  const muscleMapAssetCache = {};
+  const BACK_PRIMARY_MUSCLES = new Set(['espalda', 'isquios', 'gluteo', 'gemelos', 'triceps']);
+  const MUSCLE_LABELS = {
+    pecho: 'Pecho',
+    espalda: 'Espalda',
+    hombros: 'Hombros',
+    biceps: 'Bíceps',
+    triceps: 'Tríceps',
+    antebrazos: 'Antebrazos',
+    core: 'Core',
+    cuadriceps: 'Cuádriceps',
+    isquios: 'Isquios',
+    gluteo: 'Glúteo',
+    gemelos: 'Gemelos'
+  };
 
   function exerciseMedia(exercise, frame) {
     if (!mediaProvider) return { url: '', fallbackUrl: '', hasExactSlug: false };
     return mediaProvider.getMedia(exercise, frame);
   }
 
+  function normalizeMuscleKey(value) {
+    const key = String(value || '').toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const aliases = {
+      pecho: 'pecho',
+      espalda: 'espalda',
+      hombro: 'hombros',
+      hombros: 'hombros',
+      biceps: 'biceps',
+      triceps: 'triceps',
+      antebrazos: 'antebrazos',
+      core: 'core',
+      cuadriceps: 'cuadriceps',
+      isquios: 'isquios',
+      gluteo: 'gluteo',
+      gemelos: 'gemelos'
+    };
+    return aliases[key] || 'core';
+  }
+
+  function renderMuscleMap(primary, secondary, compact, viewOverride) {
+    const primaryKey = normalizeMuscleKey(primary);
+    const secondaryKeys = (Array.isArray(secondary) ? secondary : [])
+      .map(normalizeMuscleKey)
+      .filter((key, index, keys) => key !== primaryKey && keys.indexOf(key) === index);
+    const view = viewOverride || (BACK_PRIMARY_MUSCLES.has(primaryKey) ? 'back' : 'front');
+    const className = compact ? 'muscle-map muscle-map--mini' : 'muscle-map';
+    return `<div class="${className}" data-muscle-map data-view="${view}" data-primary="${primaryKey}" data-secondary="${escapeHtml(secondaryKeys.join(','))}" aria-label="Mapa muscular ${escapeHtml(primaryKey)}"><span class="muscle-map__loading" aria-hidden="true"></span></div>`;
+  }
+
+  async function loadMuscleMapAsset(view) {
+    if (muscleMapAssetCache[view]) return muscleMapAssetCache[view];
+    const response = await fetch(`./assets/body-${view}.svg`);
+    if (!response.ok) throw new Error(`No se pudo cargar body-${view}.svg`);
+    const text = await response.text();
+    const documentNode = new DOMParser().parseFromString(text, 'image/svg+xml');
+    if (documentNode.querySelector('parsererror')) throw new Error(`SVG inválido body-${view}.svg`);
+    muscleMapAssetCache[view] = documentNode;
+    return documentNode;
+  }
+
+  async function hydrateMuscleMaps(root) {
+    const containers = $$('.muscle-map[data-muscle-map]', root || document);
+    await Promise.all(containers.map(async (container) => {
+      try {
+        const view = container.dataset.view === 'back' ? 'back' : 'front';
+        const source = await loadMuscleMapAsset(view);
+        const svg = source.querySelector('svg').cloneNode(true);
+        const primary = normalizeMuscleKey(container.dataset.primary);
+        const secondary = new Set((container.dataset.secondary || '').split(',').filter(Boolean));
+        svg.setAttribute('viewBox', '0 0 2048 1024');
+        svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+        svg.removeAttribute('role');
+        svg.removeAttribute('aria-label');
+        svg.querySelectorAll('[data-muscle]').forEach((group) => {
+          const muscle = normalizeMuscleKey(group.dataset.muscle);
+          if (muscle === primary) {
+            group.style.fill = '#19c2a6';
+            group.style.opacity = '1';
+          } else if (secondary.has(muscle)) {
+            group.style.fill = '#f59e0b';
+            group.style.opacity = '0.55';
+          } else {
+            group.style.fill = '#1e293b';
+            group.style.opacity = '0.72';
+          }
+        });
+        container.replaceChildren(svg);
+      } catch (error) {
+        console.error('[KRONOS muscle-map]', error);
+        container.innerHTML = '<span class="muscle-map__fallback">MAPA</span>';
+      }
+    }));
+  }
+
   function exerciseMediaHtml(exercise, className, frame) {
-    const media = exerciseMedia(exercise, frame);
-    const fallback = media.fallbackUrl || '';
-    return `<img class="${className || 'exercise-media'}" src="${escapeHtml(media.url)}" alt="${escapeHtml(exercise.name)}" loading="lazy" decoding="async" data-source="${escapeHtml(media.source || 'fallback')}" data-fallback="${escapeHtml(fallback)}">`;
+    const primary = exercise && exercise.primaryMuscle ? exercise.primaryMuscle : 'core';
+    const secondary = exercise && exercise.secondaryMuscles ? exercise.secondaryMuscles : [];
+    const markup = renderMuscleMap(primary, secondary, true);
+    window.setTimeout(() => hydrateMuscleMaps(), 0);
+    return markup;
   }
 
   function saveDraftSession() {
@@ -1232,9 +1324,8 @@
       if (params.cardioMode === 'Ergómetros') return /remo|bike|air bike|bici/.test(name);
       return true;
     };
-    const pool = DEFAULTS.INITIAL_EXERCISES.filter((exercise) =>
-      params.disciplines.some((discipline) =>
-        exercise.discipline === discipline ||
+    const disciplinePool = (discipline) => DEFAULTS.INITIAL_EXERCISES.filter((exercise) =>
+      (exercise.discipline === discipline ||
         (discipline === 'Fuerza / Hipertrofia' && exercise.discipline === 'Fuerza')) &&
       !isInjuryRestricted(exercise, injuries) &&
       (exercise.discipline !== 'Fuerza' || strengthMatches(exercise)) &&
@@ -1246,26 +1337,68 @@
       { sets: 4, reps: 6, restSec: 120 };
     const duration = Number(params.duration) || 45;
     const maxExercises = duration <= 30 ? 4 : duration <= 45 ? 5 : duration <= 60 ? 7 : 9;
-    const selected = pool.slice(0, maxExercises).map((exercise, index) => {
-      const isStrength = exercise.discipline === 'Fuerza';
-      const isCombat = exercise.discipline === 'Combate';
-      const durationSets = duration <= 30 ? 3 : duration <= 45 ? 3 : duration <= 60 ? 4 : 5;
-      const config = isStrength ? Object.assign({}, strength, {
-        sets: Math.min(strength.sets, durationSets)
-      }) : isCombat ? { sets: Math.min(3, durationSets), reps: params.rounds ? Math.max(3, Number(params.rounds)) : 5, restSec: 60 } :
-        { sets: durationSets, reps: params.functionalStructure === 'AMRAP' ? 12 : 10, restSec: params.cardioZone === 'Zona 2 Base aeróbica' ? 30 : 45 };
-      return Object.assign({ exerciseId: exercise.id, name: exercise.name, order: index }, config);
+    const disciplines = params.disciplines.slice();
+    const perDiscipline = Math.max(1, Math.floor(maxExercises / disciplines.length));
+    const selected = [];
+    const usedIds = new Set();
+    const adjusted = [];
+    const order = ['Fuerza / Hipertrofia', 'Combate', 'Funcional', 'Cardio'];
+    order.filter((discipline) => disciplines.includes(discipline)).forEach((discipline) => {
+      const pool = disciplinePool(discipline);
+      const target = discipline === 'Cardio' ? Math.max(1, Math.min(perDiscipline, 2)) : perDiscipline;
+      const chosen = pool.filter((exercise) => !usedIds.has(exercise.id)).slice(0, target);
+      chosen.forEach((exercise) => usedIds.add(exercise.id));
+      if (chosen.length < target) {
+        adjusted.push(`${discipline}: ${chosen.length}/${target} ejercicios disponibles`);
+      }
+      chosen.forEach((exercise) => {
+        const isStrength = exercise.discipline === 'Fuerza';
+        const isCombat = exercise.discipline === 'Combate';
+        const durationSets = duration <= 30 ? 3 : duration <= 45 ? 3 : duration <= 60 ? 4 : 5;
+        const config = isStrength ? Object.assign({}, strength, {
+          sets: Math.min(strength.sets, durationSets)
+        }) : isCombat ? { sets: Math.min(3, durationSets), reps: params.rounds ? Math.max(3, Number(params.rounds)) : 5, restSec: 60 } :
+          { sets: durationSets, reps: params.functionalStructure === 'AMRAP' ? 12 : 10, restSec: params.cardioZone === 'Zona 2 Base aeróbica' ? 30 : 45 };
+        selected.push(Object.assign({ exerciseId: exercise.id, name: exercise.name, order: selected.length }, config));
+      });
     });
+    const durationPerDiscipline = Math.round(duration / disciplines.length);
+    const summary = order.filter((discipline) => disciplines.includes(discipline)).map((discipline) => {
+      const count = selected.filter((exercise) =>
+        disciplinePool(discipline).some((candidate) => candidate.id === exercise.exerciseId)).length;
+      if (discipline === 'Cardio') {
+        return `Cardio: ${Math.min(10, durationPerDiscipline)} min`;
+      }
+      return `${discipline === 'Fuerza / Hipertrofia' ? 'Fuerza' : discipline}: ${count} ej.`;
+    }).join(' · ');
     const rationale = params.disciplines.length > 1
       ? 'Se priorizan patrones neurales y multiarticulares, luego trabajo analítico; las disciplinas concurrentes se separan por intensidad para reducir la interferencia.'
       : 'Se aplica una secuencia multiarticular antes que analítica, con volumen, repeticiones y descansos acordes al objetivo seleccionado.';
-    return { exercises: selected, rationale: `${rationale} Tiempo objetivo: ${duration} min.`, params };
+    return {
+      exercises: selected,
+      rationale: `${rationale} Tiempo objetivo: ${duration} min.`,
+      summary: `${summary} · ~${duration} min${adjusted.length ? ` · Ajustado: ${adjusted.join('; ')}` : ''}`,
+      params
+    };
+  }
+
+  function resetNewRoutineDraft() {
+    const draft = {
+      id: null,
+      name: '',
+      exercises: [],
+      environment: 'gym',
+      disciplines: []
+    };
+    state.routineDraft = draft;
+    localStorage.removeItem('kronos_routine_draft');
+    return draft;
   }
 
   function openRoutineEditor(routine) {
-    const draft = routine ? JSON.parse(JSON.stringify(routine)) : {
-      id: null, name: '', exercises: [], environment: 'gym', disciplines: []
-    };
+    const draft = routine
+      ? JSON.parse(JSON.stringify(routine))
+      : resetNewRoutineDraft();
     state.routineDraft = draft;
     let mode = 'manual';
     let search = '';
@@ -1273,7 +1406,7 @@
     let equipmentFilter = '';
     let muscleFilter = '';
     let coachRationale = '';
-    let selectedInjuries = Array.isArray(state.profile.injuries) ? state.profile.injuries : [];
+    let coachSummary = '';
 
     function renderEditor() {
       function syncCoachState() {
@@ -1293,13 +1426,9 @@
       }
 
       const selected = new Set(draft.exercises.map((item) => item.exerciseId));
-      const recommendations = filteredExercises(search, disciplineFilter, selectedInjuries)
-        .filter((exercise) => (!equipmentFilter || exercise.equipment === equipmentFilter) &&
-          (!muscleFilter || exercise.muscle === muscleFilter));
       const catalog = filteredExercises(search, disciplineFilter, [], false)
         .filter((exercise) => (!equipmentFilter || exercise.equipment === equipmentFilter) &&
           (!muscleFilter || exercise.muscle === muscleFilter));
-      const recommendedHtml = recommendations.slice(0, 6).map((exercise) => exerciseRow(exercise, selected)).join('');
       const allHtml = catalog.map((exercise) => exerciseRow(exercise, selected)).join('');
       const recentHtml = recentExerciseIds()
         .map((id) => state.exercises.find((exercise) => exercise.id === id))
@@ -1316,12 +1445,12 @@
         <p class="card-desc">${mode === 'ai' ? 'El Coach propone ejercicios compatibles con tu entorno y filtra las restricciones indicadas en tu perfil.' : 'Las recomendaciones aparecen primero; debajo tienes el catálogo completo para elegir.'}</p>
         ${mode === 'ai' ? `${coachQuestionnaireHtml(draft.disciplines)}<p id="coachValidationWarning" class="coach-validation-warning" role="status">Completa los campos obligatorios para habilitar la generación.</p><p class="card-desc">Plan orientativo. No sustituye criterio médico, fisioterapéutico ni nutricional.</p><button id="generateRoutineBtn" class="btn btn-secondary btn-block" type="button" disabled>Generar rutina con estos datos</button>` : ''}
         ${coachRationale ? `<div class="glass-card"><strong>Por qué esta estructura</strong><p class="card-desc">${escapeHtml(coachRationale)}</p></div>` : ''}
+        ${coachSummary ? `<div class="coach-routine-summary">${escapeHtml(coachSummary)}</div>` : ''}
         <div class="form-group"><label class="form-label" for="exerciseSearch">Catálogo de ejercicios</label><input id="exerciseSearch" class="input-field" type="search" value="${escapeHtml(search)}" placeholder="Buscar por ejercicio, grupo o equipo"></div>
         <div class="selector-filter-row">
           <select id="equipmentFilter" class="input-field select-field"><option value="">Todo el Equipamiento</option>${Array.from(new Set(state.exercises.map((item) => item.equipment))).sort().map((item) => `<option ${equipmentFilter === item ? 'selected' : ''}>${escapeHtml(item)}</option>`).join('')}</select>
           <select id="muscleFilter" class="input-field select-field"><option value="">Todos los Músculos</option>${DEFAULTS.MUSCLE_GROUPS.map((item) => `<option ${muscleFilter === item ? 'selected' : ''}>${escapeHtml(item)}</option>`).join('')}</select>
         </div>
-        <h4 class="section-title">Recomendados para ti</h4><div class="card-stack">${recommendedHtml || '<div class="empty-state">No hay ejercicios recomendados con estos filtros.</div>'}</div>
         <h4 class="section-title">Ejercicios Recientes</h4><div class="card-stack">${recentHtml || '<div class="empty-state">Aún no hay ejercicios recientes.</div>'}</div>
         <details style="margin-top:12px"><summary class="form-label">Catálogo completo (${catalog.length})</summary><div class="card-stack">${allHtml || '<div class="empty-state">No hay resultados.</div>'}</div></details>
         <h4 class="section-title">Seleccionados (${draft.exercises.length})</h4>
@@ -1377,25 +1506,23 @@
         $$('#modalBody [data-info-exercise]').forEach((button) => button.addEventListener('click', () => {
           const exercise = state.exercises.find((item) => item.id === button.dataset.infoExercise);
           if (!exercise) return;
-          const media = exerciseMedia(exercise, 1);
-          const frameTwo = exerciseMedia(exercise, 2);
-          let frame = 1;
+          const primary = normalizeMuscleKey(exercise.primaryMuscle);
+          const secondary = (exercise.secondaryMuscles || []).map(normalizeMuscleKey);
           openModal(exercise.name, `
-            <div class="exercise-detail-hero"><img id="exerciseDetailMedia" class="exercise-media exercise-media--large" src="${escapeHtml(media.url)}" alt="${escapeHtml(exercise.name)}" loading="lazy" decoding="async" data-source="${escapeHtml(media.source || 'fallback')}" data-fallback="${escapeHtml(media.fallbackUrl)}"></div>
-            <button id="toggleExercisePoseBtn" class="btn btn-secondary btn-block" type="button">Ver pose final</button>
+            <div class="muscle-map-modal">
+              ${renderMuscleMap(primary, secondary, false, 'front')}
+              ${renderMuscleMap(primary, secondary, false, 'back')}
+            </div>
+            <div class="muscle-map-legend">
+              <span><i class="muscle-map-legend__primary"></i><strong>Músculo principal:</strong> ${escapeHtml(MUSCLE_LABELS[primary] || primary)}</span>
+              <span><i class="muscle-map-legend__secondary"></i><strong>Secundarios:</strong> ${escapeHtml(secondary.map((key) => MUSCLE_LABELS[key] || key).join(', ') || '—')}</span>
+            </div>
             <p class="card-desc"><strong>Grupo:</strong> ${escapeHtml(exercise.muscle)} · <strong>Equipo:</strong> ${escapeHtml(exercise.equipment)}</p>
             <p class="card-desc"><strong>Pasos técnicos:</strong></p>
             <ol>${exercise.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol>
-            ${media.hasExactSlug ? `<p class="card-desc">Ilustración exacta: @bryllim/workout-guide.</p>` : '<p class="card-desc">Ilustración local de respaldo, sin slug exacto en el paquete.</p>'}
           `, '<button id="closeExerciseDetails" class="btn btn-primary btn-block" type="button">Cerrar</button>', () => {
             $('#closeExerciseDetails').addEventListener('click', closeModal);
-            $('#toggleExercisePoseBtn').addEventListener('click', () => {
-              frame = frame === 1 ? 2 : 1;
-              const selected = frame === 1 ? media : frameTwo;
-              $('#exerciseDetailMedia').src = selected.url;
-              $('#exerciseDetailMedia').dataset.source = selected.source || 'fallback';
-              $('#toggleExercisePoseBtn').textContent = frame === 1 ? 'Ver pose final' : 'Ver pose inicial';
-            });
+            hydrateMuscleMaps($('#modalBody'));
           });
         }));
         $$('#modalBody [data-remove-exercise]').forEach((button) => button.addEventListener('click', () => {
@@ -1429,6 +1556,7 @@
               note: typeof exercise.note === 'string' ? exercise.note : ''
             }));
             coachRationale = proposal.rationale || '';
+            coachSummary = proposal.summary || '';
             mode = 'manual';
             renderEditor();
           } catch (error) {
@@ -1462,6 +1590,7 @@
             const index = state.routines.findIndex((item) => item.id === saved.id);
             if (index >= 0) state.routines[index] = saved;
             else state.routines.unshift(saved);
+            if (!draft.id) resetNewRoutineDraft();
             closeModal();
             renderWorkouts();
             renderHome();

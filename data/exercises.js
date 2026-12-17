@@ -80,9 +80,66 @@ window.KRONOS_DEFAULTS = (function () {
     }
   };
 
+  function inferMuscleMap(muscle, name, discipline) {
+    const text = String(name || '').toLowerCase();
+    let primary = 'core';
+    let secondary = [];
+
+    if (muscle === 'Pecho') {
+      primary = 'pecho';
+      secondary = ['hombros', 'triceps'];
+    } else if (muscle === 'Espalda') {
+      primary = 'espalda';
+      secondary = ['biceps', 'antebrazos'];
+    } else if (muscle === 'Hombro') {
+      primary = 'hombros';
+      secondary = ['pecho', 'triceps'];
+    } else if (muscle === 'Bíceps') {
+      primary = 'biceps';
+      secondary = ['antebrazos'];
+    } else if (muscle === 'Tríceps') {
+      primary = 'triceps';
+      secondary = ['hombros'];
+    } else if (muscle === 'Core') {
+      primary = 'core';
+      secondary = ['hombros', 'cuadriceps'];
+    } else if (muscle === 'Pierna') {
+      if (/gemelo|tal[oó]n|calf/.test(text)) {
+        primary = 'gemelos';
+        secondary = ['cuadriceps'];
+      } else if (/peso muerto|rumano|curl femoral|isquio/.test(text)) {
+        primary = 'isquios';
+        secondary = ['gluteo', 'core'];
+      } else if (/hip thrust|gl[uú]teo|swing/.test(text)) {
+        primary = 'gluteo';
+        secondary = ['isquios', 'core'];
+      } else {
+        primary = 'cuadriceps';
+        secondary = ['gluteo', 'core'];
+      }
+    } else if (/remo/.test(text)) {
+      primary = 'espalda';
+      secondary = ['antebrazos', 'core'];
+    } else if (/rodaje|caminata|fartlek|bici|ciclo|bike|nataci[oó]n/.test(text)) {
+      primary = 'cuadriceps';
+      secondary = ['gluteo', 'core'];
+    } else if (/saco|sombra|golpe|comba|sprawl|clinches|agilidad|pateo|footwork/.test(text)) {
+      primary = 'core';
+      secondary = ['hombros', 'cuadriceps'];
+    } else if (discipline === 'Funcional') {
+      primary = 'core';
+      secondary = ['cuadriceps', 'hombros'];
+    }
+
+    return { primaryMuscle: primary, secondaryMuscles: secondary };
+  }
+
   function ex(id, name, muscle, equipment, discipline, spaces, anim, steps) {
+    const muscleMap = inferMuscleMap(muscle, name, discipline);
     return {
       id, name, muscle, equipment, discipline, spaces, anim, steps,
+      primaryMuscle: muscleMap.primaryMuscle,
+      secondaryMuscles: muscleMap.secondaryMuscles,
       mediaSlug: VERIFIED_MEDIA_SLUGS[id] || null,
       custom: false
     };
