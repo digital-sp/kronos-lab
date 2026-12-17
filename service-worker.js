@@ -1,10 +1,10 @@
-const CACHE_NAME = 'kronos-lab-cache-v8';
+const CACHE_NAME = 'kronos-lab-cache-v9';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './styles.css?v=9',
   './supabase-config.js?v=6',
-  './app.js?v=12',
+  './app.js?v=13',
   './data/exercises.js?v=7',
   './manifest.json',
   './kronos-lab-preview.png',
@@ -36,6 +36,26 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+function cacheResponse(request, response) {
+  if (!response ||
+    !response.ok ||
+    response.bodyUsed ||
+    (response.type !== 'basic' && response.type !== 'cors')) {
+    return;
+  }
+
+  let copy;
+  try {
+    copy = response.clone();
+  } catch {
+    return;
+  }
+
+  caches.open(CACHE_NAME)
+    .then((cache) => cache.put(request, copy))
+    .catch(() => {});
+}
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
@@ -55,9 +75,7 @@ self.addEventListener('fetch', (event) => {
       event.respondWith(
         caches.match(event.request).then((cachedResponse) => {
           const networkResponse = fetch(event.request).then((response) => {
-            if (response && response.status === 200) {
-              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, response.clone()));
-            }
+            cacheResponse(event.request, response);
             return response;
           }).catch(() => null);
           return cachedResponse || networkResponse;
@@ -78,9 +96,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(event.request)
         .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, networkResponse.clone()));
-          }
+          cacheResponse(event.request, networkResponse);
           return networkResponse;
         })
         .catch(() =>
@@ -93,9 +109,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       const networkResponse = fetch(event.request).then((response) => {
-        if (response && response.status === 200) {
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, response.clone()));
-        }
+        cacheResponse(event.request, response);
         return response;
       }).catch(() => null);
       return cachedResponse || networkResponse;

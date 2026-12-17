@@ -1754,15 +1754,6 @@
         if (routine) startWorkout(routine);
       }
     });
-    $('#homeCompletedSessions').addEventListener('click', (event) => {
-      const button = event.target.closest('[data-expand-session]');
-      if (!button) return;
-      const card = button.closest('.session-summary-card');
-      const extra = card && card.querySelector('.session-summary-card__extra');
-      if (!extra) return;
-      extra.classList.toggle('hidden');
-      button.textContent = extra.classList.contains('hidden') ? button.textContent.replace('Ocultar', 'Ver') : button.textContent.replace('Ver', 'Ocultar');
-    });
     $('#newRoutineBtn').addEventListener('click', () => openRoutineEditor(null));
     $('#startLiveWorkoutBtn').addEventListener('click', () => startWorkout({
       id: null,
@@ -2071,8 +2062,18 @@
         if (signOutResult.error) throw signOutResult.error;
       }
     } catch (error) {
+      console.error('[KRONOS init]', error);
       showSignedOut();
-      showAuthFeedback(`No se pudo conectar con Supabase: ${errorMessage(error)}`, true);
+      const message = error && error.message ? error.message : '';
+      const interfaceError = /cannot read properties|addEventListener|querySelector|unexpected token|is not a function/i.test(message);
+      const networkError = /failed to fetch|networkerror|network request|load failed|supabase|fetch/i.test(message);
+      if (interfaceError) {
+        showAuthFeedback(`Error interno de interfaz: ${errorMessage(error)}`, true);
+      } else if (networkError) {
+        showAuthFeedback(`No se pudo conectar con Supabase: ${errorMessage(error)}`, true);
+      } else {
+        showAuthFeedback(`Error de inicio: ${errorMessage(error)}`, true);
+      }
     }
   }
 
