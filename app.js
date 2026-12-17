@@ -15,7 +15,7 @@
     routines: [],
     logs: [],
     exercises: DEFAULTS && DEFAULTS.INITIAL_EXERCISES ? DEFAULTS.INITIAL_EXERCISES : [],
-    activeTab: 'home',
+    activeTab: 'inicio',
     selectedInjuries: new Set(),
     selectedDisciplines: new Set(),
     routineDraft: null,
@@ -148,7 +148,7 @@
     state.measurements = null;
     state.routines = [];
     state.logs = [];
-    state.activeTab = 'home';
+    state.activeTab = 'inicio';
     state.selectedInjuries.clear();
     state.selectedDisciplines.clear();
     state.routineDraft = null;
@@ -369,45 +369,48 @@
       new Date(a.completed_at || a.finished_at || a.created_at || 0));
   }
 
-  function configureNavigation() {
-    const nav = $('.bottom-nav');
-    if (!nav) return;
-    const buttons = $$('.nav-item', nav);
-    const byTab = {};
-    buttons.forEach((button) => { byTab[button.dataset.tab] = button; });
-    const home = byTab.home;
-    const diet = byTab.nutrition;
-    const workouts = byTab.workouts;
-    const profile = byTab.profile;
-    if (!home || !diet || !workouts || !profile) return;
-    [home, workouts, diet, profile].forEach((button) => nav.appendChild(button));
-    nav.style.gridTemplateColumns = 'repeat(4, 1fr)';
-    const slider = $('#navSlider');
-    if (slider) slider.style.width = 'calc((100% - 8px) / 4)';
-  }
-
-  function renderTabs(tab) {
-    const labels = { home: 'Inicio', workouts: 'Entrenos', nutrition: 'Dieta', profile: 'Perfil' };
-    const ids = { home: 'viewInicio', workouts: 'viewEntrenos', nutrition: 'viewDieta', profile: 'viewPerfil' };
-    $$('.tab-view').forEach((view) => {
-      const visible = view.id === ids[tab];
-      view.classList.toggle('active', visible);
-      view.classList.toggle('hidden', !visible);
-      view.hidden = !visible;
+  function switchTab(tab) {
+    const views = {
+      inicio: $('#viewInicio'),
+      entrenos: $('#viewEntrenos'),
+      dieta: $('#viewDieta'),
+      perfil: $('#viewPerfil')
+    };
+    const labels = {
+      inicio: 'Inicio',
+      entrenos: 'Entrenos',
+      dieta: 'Dieta',
+      perfil: 'Perfil'
+    };
+    Object.entries(views).forEach(([key, element]) => {
+      if (!element) return;
+      const visible = key === tab;
+      element.classList.toggle('hidden', !visible);
+      element.hidden = !visible;
+      element.classList.toggle('active', visible);
     });
-    $('#headerTitle').textContent = labels[tab] || 'KRONOS LAB';
-    $('#activeProfileBadge').textContent = state.profile.username || 'Atleta';
-    $$('.nav-item').forEach((button, index) => {
+
+    const headerTitle = $('#headerTitle');
+    if (headerTitle) headerTitle.textContent = labels[tab] || 'KRONOS LAB';
+    const profileBadge = $('#activeProfileBadge');
+    if (profileBadge && state.profile) profileBadge.textContent = state.profile.username || 'Atleta';
+
+    const navButtons = $$('.nav-item');
+    navButtons.forEach((button, index) => {
       const active = button.dataset.tab === tab;
       button.classList.toggle('active', active);
-      if (active && $('#navSlider')) $('#navSlider').style.transform = `translateX(${index * 100}%)`;
+      if (active) {
+        const slider = $('#navSlider');
+        if (slider) slider.style.transform = `translateX(${index * 100}%)`;
+      }
     });
+
     state.activeTab = tab;
     window.scrollTo(0, 0);
-    if (tab === 'home') renderHome();
-    if (tab === 'workouts') renderWorkouts();
-    if (tab === 'nutrition') renderNutrition();
-    if (tab === 'profile') renderProfile();
+    if (tab === 'inicio') renderHome();
+    if (tab === 'entrenos') renderWorkouts();
+    if (tab === 'dieta') renderNutrition();
+    if (tab === 'perfil') renderProfile();
   }
 
   function getWeeklyLogs() {
@@ -450,7 +453,6 @@
         </article>`).join('');
     }
     $('#homeRoutinesSubtitle').textContent = `${state.routines.length} ${state.routines.length === 1 ? 'rutina guardada' : 'rutinas guardadas'} en la nube`;
-    renderHomeCompletedSessions();
   }
 
   function renderHomeCompletedSessions() {
@@ -649,18 +651,9 @@
 
   function renderProfile() {
     const section = $('#viewPerfil');
+    if (!section) return;
     const profile = state.profile;
     const measurement = state.measurements || {};
-    const measures = [
-      ['Peso', measurement.weight_kg, 'kg'], ['Altura', measurement.height_cm, 'cm'],
-      ['Cadera', measurement.hip_cm, 'cm'], ['Cintura', measurement.waist_cm, 'cm'],
-      ['Pecho', measurement.chest_cm, 'cm'], ['Brazo', measurement.arm_cm, 'cm'],
-      ['Muslo', measurement.thigh_cm, 'cm']
-    ];
-    const measureCards = measures.map(([label, value, unit]) => {
-      const displayValue = value == null ? '—' : `${escapeHtml(value)} ${unit}`;
-      return `<div class="mini-stat"><span class="mini-stat__label">${label}</span><span class="mini-stat__val">${displayValue}</span></div>`;
-    }).join('');
     section.innerHTML = `
       <div class="glass-card">
         <div class="profile-hero">
@@ -670,27 +663,63 @@
             <p>${escapeHtml(state.user.email || '')}</p>
           </div>
         </div>
-        <div class="stats-grid">${measureCards}</div>
-        <p class="card-desc">Edad: ${escapeHtml(profile.age || '—')} · Objetivo: ${escapeHtml(profile.days_per_week || 4)} días/semana · Coach: ${escapeHtml(profile.coach_name || 'Coach Vega')} (cada ${escapeHtml(profile.coach_study_frequency || 5)} sesiones)</p>
-        <button id="editProfileDataBtn" class="btn btn-primary btn-block" type="button">Editar datos y medidas</button>
+        <form id="profileForm">
+          <div class="form-grid-2">
+            <label class="form-label">Nombre<input id="profileUsernameInput" class="input-field" type="text" value="${escapeHtml(profile.username || '')}" required></label>
+            <label class="form-label">Edad<input id="profileAgeInput" class="input-field" type="number" min="14" max="99" value="${escapeHtml(profile.age || '')}"></label>
+            <label class="form-label">Días/semana<input id="profileDaysInput" class="input-field" type="number" min="2" max="7" value="${escapeHtml(profile.days_per_week || 4)}"></label>
+            <label class="form-label">Objetivo dieta<select id="profileDietInput" class="input-field select-field"><option value="fat_loss" ${profile.diet_goal === 'fat_loss' ? 'selected' : ''}>Pérdida de grasa</option><option value="muscle_gain" ${profile.diet_goal === 'muscle_gain' ? 'selected' : ''}>Ganancia muscular</option><option value="recomp" ${profile.diet_goal === 'recomp' ? 'selected' : ''}>Recomposición</option><option value="maintenance" ${profile.diet_goal === 'maintenance' ? 'selected' : ''}>Mantenimiento</option></select></label>
+            <label class="form-label">Peso kg<input id="profileWeightInput" class="input-field" type="number" step="0.1" value="${escapeHtml(measurement.weight_kg || '')}"></label>
+            <label class="form-label">Altura cm<input id="profileHeightInput" class="input-field" type="number" value="${escapeHtml(measurement.height_cm || '')}"></label>
+            <label class="form-label">Cadera cm<input id="profileHipInput" class="input-field" type="number" step="0.1" value="${escapeHtml(measurement.hip_cm || '')}"></label>
+            <label class="form-label">Cintura cm<input id="profileWaistInput" class="input-field" type="number" step="0.1" value="${escapeHtml(measurement.waist_cm || '')}"></label>
+            <label class="form-label">Pecho cm<input id="profileChestInput" class="input-field" type="number" step="0.1" value="${escapeHtml(measurement.chest_cm || '')}"></label>
+            <label class="form-label">Brazo cm<input id="profileArmInput" class="input-field" type="number" step="0.1" value="${escapeHtml(measurement.arm_cm || '')}"></label>
+            <label class="form-label">Muslo cm<input id="profileThighInput" class="input-field" type="number" step="0.1" value="${escapeHtml(measurement.thigh_cm || '')}"></label>
+          </div>
+          <button id="saveProfileBtn" class="btn btn-primary btn-block" type="submit">Guardar datos</button>
+        </form>
         <button id="exportDataBtn" class="btn btn-secondary btn-block" type="button">Exportar mis datos (JSON)</button>
         <button id="signOutBtn" class="btn btn-secondary btn-block" type="button">Cerrar sesión</button>
       </div>
-      <div class="glass-card">
-        <h3 class="card-title">Privacidad y cuenta</h3>
-        <p class="card-desc">La eliminación completa de cuenta se prepara para una función segura de Supabase. Nunca se ejecuta desde el cliente.</p>
-        <button id="deleteAccountBtn" class="btn btn-ghost-danger btn-block" type="button">Eliminar cuenta (próximamente)</button>
-      </div>
-      <div class="glass-card">
-        <h3 class="card-title">Créditos y licencias</h3>
-        <p class="card-desc">Ilustraciones de ejercicios proporcionadas por <strong>@bryllim/workout-guide</strong>, código MIT y material ilustrativo Everkinetic bajo <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>. Las ilustraciones se sirven desde jsDelivr; si se activa RepDB, se mostrará “Exercise data by RepDB (repdb.co)”.</p>
-      </div>`;
-    $('#editProfileDataBtn').addEventListener('click', openProfileEditor);
-    $('#exportDataBtn').addEventListener('click', exportUserData);
-    $('#deleteAccountBtn').addEventListener('click', () => {
-      if (window.confirm('La eliminación segura de cuenta requiere una función de servidor. ¿Quieres continuar solo con la salida de sesión?')) signOut();
+    `;
+    const form = $('#profileForm');
+    if (form) form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const profilePayload = {
+        username: $('#profileUsernameInput').value.trim(),
+        age: Number($('#profileAgeInput').value) || null,
+        days_per_week: Number($('#profileDaysInput').value) || 4,
+        diet_goal: $('#profileDietInput').value
+      };
+      const measurementPayload = {
+        user_id: state.user.id,
+        weight_kg: Number($('#profileWeightInput').value) || null,
+        height_cm: Number($('#profileHeightInput').value) || null,
+        hip_cm: Number($('#profileHipInput').value) || null,
+        waist_cm: Number($('#profileWaistInput').value) || null,
+        chest_cm: Number($('#profileChestInput').value) || null,
+        arm_cm: Number($('#profileArmInput').value) || null,
+        thigh_cm: Number($('#profileThighInput').value) || null,
+        measured_at: new Date().toISOString()
+      };
+      try {
+        const profileResult = await state.client.from('profiles').update(profilePayload).eq('id', state.user.id).select('*').single();
+        if (profileResult.error) throw profileResult.error;
+        const measurementResult = await state.client.from('body_measurements').insert(measurementPayload).select('*').single();
+        if (measurementResult.error) throw measurementResult.error;
+        state.profile = profileResult.data;
+        state.measurements = measurementResult.data;
+        renderProfile();
+        showToast('Perfil actualizado.', 'success');
+      } catch (error) {
+        showToast(`No se pudo actualizar: ${errorMessage(error)}`);
+      }
     });
-    $('#signOutBtn').addEventListener('click', signOut);
+    const exportButton = $('#exportDataBtn');
+    if (exportButton) exportButton.addEventListener('click', exportUserData);
+    const signOutButton = $('#signOutBtn');
+    if (signOutButton) signOutButton.addEventListener('click', signOut);
   }
 
   function openProfileEditor() {
@@ -1595,10 +1624,9 @@
       if (onboarding) await saveRegistration(state.user, onboarding);
       await hydrateProfile(state.user);
       await loadCloudData();
-      configureNavigation();
       authScreen.classList.add('hidden');
       appRoot.classList.remove('hidden');
-      renderTabs('home');
+      switchTab('inicio');
       restoreActiveWorkoutDraft();
     } catch (error) {
       showSignedOut();
@@ -1706,11 +1734,13 @@
       }
     });
 
-    $('.bottom-nav').addEventListener('click', (event) => {
+    const bottomNav = $('.bottom-nav');
+    if (bottomNav) bottomNav.addEventListener('click', (event) => {
       const button = event.target.closest('.nav-item');
-      if (button && button.dataset.tab) renderTabs(button.dataset.tab);
+      if (button && button.dataset.tab) switchTab(button.dataset.tab);
     });
-    $('#activeProfileBadge').addEventListener('click', () => renderTabs('profile'));
+    const profileBadge = $('#activeProfileBadge');
+    if (profileBadge) profileBadge.addEventListener('click', () => switchTab('perfil'));
     $('#coachMoodRow').addEventListener('click', (event) => {
       const button = event.target.closest('[data-mood]');
       if (button) setCoachMood(button.dataset.mood, true);
@@ -2009,7 +2039,6 @@
       initInteractiveBackground();
       showSignedOut();
       bindEvents();
-      configureNavigation();
       setAuthMode('login');
       state.client = await clientPromise;
       state.client.auth.onAuthStateChange((event, session) => {
