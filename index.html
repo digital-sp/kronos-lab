@@ -50,7 +50,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=12">
+  <link rel="stylesheet" href="./styles.css?v=13">
 </head>
 <body>
   <div class="bg-fx" aria-hidden="true">
@@ -270,8 +270,14 @@
             <span class="eyebrow">Rendimiento Semanal</span>
             <h2 id="homeAthleteGreeting" class="bento-hero__title">Hola, Atleta</h2>
             <div class="home-kpi-pills">
-              <span id="homeStreakBadge" class="kpi-pill kpi-pill--emerald">🔥 0 días de racha</span>
-              <span id="homeLatestPrBadge" class="kpi-pill kpi-pill--gold">🏆 Sin PR todavía</span>
+              <span id="homeStreakBadge" class="kpi-pill kpi-pill--emerald">
+                <svg class="metric-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.8 14.2h6.7L11 22l8.2-12.2h-6.7L13 2Z"/></svg>
+                <span>0 días de racha</span>
+              </span>
+              <span id="homeLatestPrBadge" class="kpi-pill kpi-pill--gold">
+                <svg class="metric-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H3v2a4 4 0 0 0 4 4M17 6h4v2a4 4 0 0 1-4 4"/></svg>
+                <span>Sin PR todavía</span>
+              </span>
             </div>
           </div>
         </div>
@@ -553,6 +559,6 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <script src="./data/exercises.js?v=8"></script>
-  <script src="./app.js?v=15"></script>
+  <script src="./app.js?v=16"></script>
 </body>
 </html>

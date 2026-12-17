@@ -36,9 +36,9 @@
 
   function metricIconSvg(kind) {
     if (kind === 'trophy') {
-      return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H3v2a4 4 0 0 0 4 4M17 6h4v2a4 4 0 0 1-4 4"/></svg>';
+      return '<svg class="metric-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H3v2a4 4 0 0 0 4 4M17 6h4v2a4 4 0 0 1-4 4"/></svg>';
     }
-    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.8 14.2h6.7L11 22l8.2-12.2h-6.7L13 2Z"/></svg>';
+    return '<svg class="metric-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.8 14.2h6.7L11 22l8.2-12.2h-6.7L13 2Z"/></svg>';
   }
 
   const mediaProvider = DEFAULTS && DEFAULTS.EXERCISE_MEDIA_PROVIDER;
@@ -341,7 +341,8 @@
         name: item.name || '',
         sets: Number(item.sets) || 3,
         reps: Number(item.reps) || 10,
-        restSec: Number(item.restSec || item.rest_sec) || 90
+        restSec: Number(item.restSec || item.rest_sec) || 90,
+        note: typeof item.note === 'string' ? item.note : ''
       })),
       environment: first.environment || row.environment || 'gym',
       disciplines: first.disciplines || row.disciplines || []
@@ -355,7 +356,8 @@
         name: exercise.name,
         sets: exercise.sets,
         reps: exercise.reps,
-        restSec: exercise.restSec
+        restSec: exercise.restSec,
+        note: typeof exercise.note === 'string' ? exercise.note : ''
       };
       if (index === 0) {
         item.environment = routine.environment;
@@ -363,7 +365,13 @@
       }
       return item;
     });
-    return { user_id: state.user.id, name: routine.name, exercises };
+    return {
+      user_id: state.user.id,
+      name: routine.name,
+      exercises,
+      environment: routine.environment || 'gym',
+      disciplines: Array.isArray(routine.disciplines) ? routine.disciplines : []
+    };
   }
 
   async function loadCloudData() {
@@ -371,7 +379,10 @@
       state.client.from('routines').select('*').eq('user_id', state.user.id),
       state.client.from('workout_logs').select('*').eq('user_id', state.user.id)
     ]);
-    if (routinesResult.error) throw routinesResult.error;
+    if (routinesResult.error) {
+      console.error('[KRONOS routine]', routinesResult.error);
+      throw routinesResult.error;
+    }
     if (logsResult.error) throw logsResult.error;
     state.routines = (routinesResult.data || []).map(parseRoutine);
     state.logs = (logsResult.data || []).sort((a, b) =>
@@ -1261,6 +1272,7 @@
     let disciplineFilter = '';
     let equipmentFilter = '';
     let muscleFilter = '';
+    let coachRationale = '';
     let selectedInjuries = Array.isArray(state.profile.injuries) ? state.profile.injuries : [];
 
     function renderEditor() {
@@ -1303,6 +1315,7 @@
         <div class="chip-select-group"><button class="select-chip ${mode === 'ai' ? 'active' : ''}" type="button" data-builder-mode="ai">Generar con Coach IA</button><button class="select-chip ${mode === 'manual' ? 'active' : ''}" type="button" data-builder-mode="manual">Crear manualmente</button></div>
         <p class="card-desc">${mode === 'ai' ? 'El Coach propone ejercicios compatibles con tu entorno y filtra las restricciones indicadas en tu perfil.' : 'Las recomendaciones aparecen primero; debajo tienes el catálogo completo para elegir.'}</p>
         ${mode === 'ai' ? `${coachQuestionnaireHtml(draft.disciplines)}<p id="coachValidationWarning" class="coach-validation-warning" role="status">Completa los campos obligatorios para habilitar la generación.</p><p class="card-desc">Plan orientativo. No sustituye criterio médico, fisioterapéutico ni nutricional.</p><button id="generateRoutineBtn" class="btn btn-secondary btn-block" type="button" disabled>Generar rutina con estos datos</button>` : ''}
+        ${coachRationale ? `<div class="glass-card"><strong>Por qué esta estructura</strong><p class="card-desc">${escapeHtml(coachRationale)}</p></div>` : ''}
         <div class="form-group"><label class="form-label" for="exerciseSearch">Catálogo de ejercicios</label><input id="exerciseSearch" class="input-field" type="search" value="${escapeHtml(search)}" placeholder="Buscar por ejercicio, grupo o equipo"></div>
         <div class="selector-filter-row">
           <select id="equipmentFilter" class="input-field select-field"><option value="">Todo el Equipamiento</option>${Array.from(new Set(state.exercises.map((item) => item.equipment))).sort().map((item) => `<option ${equipmentFilter === item ? 'selected' : ''}>${escapeHtml(item)}</option>`).join('')}</select>
@@ -1401,17 +1414,27 @@
             showToast(`Completa: ${missing.join(', ')}.`);
             return;
           }
-          const proposal = generateCoachRoutine(params, state.profile);
-          if (!proposal.exercises.length) {
-            showToast('No hay ejercicios compatibles con las lesiones y disciplinas seleccionadas.');
-            return;
+          try {
+            const proposal = generateCoachRoutine(params, state.profile);
+            if (!proposal || !Array.isArray(proposal.exercises) || !proposal.exercises.length) {
+              showToast('No hay ejercicios compatibles con las lesiones y disciplinas seleccionadas.');
+              return;
+            }
+            draft.exercises = proposal.exercises.map((exercise) => ({
+              exerciseId: exercise.exerciseId,
+              name: exercise.name,
+              sets: Number(exercise.sets) || 3,
+              reps: Number(exercise.reps) || 10,
+              restSec: Number(exercise.restSec) || 90,
+              note: typeof exercise.note === 'string' ? exercise.note : ''
+            }));
+            coachRationale = proposal.rationale || '';
+            mode = 'manual';
+            renderEditor();
+          } catch (error) {
+            console.error('[KRONOS routine]', error);
+            showToast(`No se pudo generar la rutina: ${errorMessage(error)}`);
           }
-          draft.exercises = proposal.exercises;
-          mode = 'manual';
-          renderEditor();
-          openModal('Por qué esta estructura', `<div class="glass-card"><p class="card-desc">${escapeHtml(proposal.rationale)}</p><p class="card-desc">La selección respeta lesiones registradas y prioriza patrones neurales antes que trabajo analítico.</p></div>`, '<button id="closeCoachReason" class="btn btn-primary btn-block" type="button">Entendido</button>', () => {
-            $('#closeCoachReason').addEventListener('click', closeModal);
-          });
         });
         $('#cancelRoutineBtn').addEventListener('click', closeModal);
         $('#saveRoutineBtn').addEventListener('click', async () => {
@@ -1422,12 +1445,19 @@
           }
           const button = $('#saveRoutineBtn');
           button.disabled = true;
+          button.textContent = 'Guardando...';
           try {
             const payload = routinePayload(draft);
             const result = draft.id
               ? await state.client.from('routines').update(payload).eq('id', draft.id).eq('user_id', state.user.id).select('*').single()
               : await state.client.from('routines').insert(payload).select('*').single();
-            if (result.error) throw result.error;
+            if (result.error) {
+              console.error('[KRONOS routine]', result.error);
+              throw result.error;
+            }
+            if (!result.data || !result.data.id) {
+              throw new Error('Supabase no devolvió la rutina creada.');
+            }
             const saved = parseRoutine(result.data);
             const index = state.routines.findIndex((item) => item.id === saved.id);
             if (index >= 0) state.routines[index] = saved;
@@ -1437,8 +1467,11 @@
             renderHome();
             showToast('Rutina guardada en Supabase.', 'success');
           } catch (error) {
-            button.disabled = false;
+            console.error('[KRONOS routine]', error);
             showToast(`No se pudo guardar la rutina: ${errorMessage(error)}`);
+          } finally {
+            button.disabled = false;
+            button.textContent = 'Guardar rutina';
           }
         });
       }, () => openCustomExerciseEditor(draft, renderEditor));
@@ -1965,8 +1998,14 @@
       if (!routine) return;
       if (button.dataset.action === 'start-routine') startWorkout(routine);
       if (button.dataset.action === 'edit-routine') openRoutineEditor(routine);
-      if (button.dataset.action === 'duplicate-routine') duplicateRoutine(routine).catch((error) => showToast(`No se pudo duplicar: ${errorMessage(error)}`));
-      if (button.dataset.action === 'delete-routine') deleteRoutine(routine).catch((error) => showToast(`No se pudo eliminar: ${errorMessage(error)}`));
+      if (button.dataset.action === 'duplicate-routine') duplicateRoutine(routine).catch((error) => {
+        console.error('[KRONOS routine]', error);
+        showToast(`No se pudo duplicar: ${errorMessage(error)}`);
+      });
+      if (button.dataset.action === 'delete-routine') deleteRoutine(routine).catch((error) => {
+        console.error('[KRONOS routine]', error);
+        showToast(`No se pudo eliminar: ${errorMessage(error)}`);
+      });
     });
     $('#modalCloseBtn').addEventListener('click', closeModal);
     $('#modalBackdrop').addEventListener('click', (event) => {

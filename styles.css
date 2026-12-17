@@ -3274,3 +3274,46 @@ body {
   display: none !important;
 }
 
+#homeStreakBadge {
+  background: rgba(251, 146, 60, 0.14);
+  border-color: rgba(251, 146, 60, 0.28);
+  color: #fb923c;
+}
+
+#homeStreakBadge .metric-icon {
+  color: #fb923c;
+  background: rgba(251, 146, 60, 0.14);
+  border-radius: 6px;
+  padding: 2px;
+  box-sizing: content-box;
+}
+
+#homeLatestPrBadge {
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.28);
+  color: #fbbf24;
+}
+
+#homeLatestPrBadge .metric-icon {
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.14);
+  border-radius: 6px;
+  padding: 2px;
+  box-sizing: content-box;
+}
+
+.coach-pulse-card.pulse-glow-high .coach-avatar,
+.coach-pulse-card.pulse-glow-high .coach-pulse__status {
+  color: #f5b84b;
+}
+
+.coach-pulse-card.pulse-glow-normal .coach-avatar,
+.coach-pulse-card.pulse-glow-normal .coach-pulse__status {
+  color: #19c2a6;
+}
+
+.coach-pulse-card.pulse-glow-low .coach-avatar,
+.coach-pulse-card.pulse-glow-low .coach-pulse__status {
+  color: #91a9c1;
+}
+
