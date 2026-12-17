@@ -24,6 +24,9 @@
     activeWorkoutTimer: null,
     restTimer: null
   };
+  let miniCalendarCursor = new Date();
+  let selectedCalendarDay = null;
+  let mealPlanVariation = 0;
 
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
@@ -41,7 +44,7 @@
   function exerciseMediaHtml(exercise, className, frame) {
     const media = exerciseMedia(exercise, frame);
     const fallback = media.fallbackUrl || '';
-    return `<img class="${className || 'exercise-media'}" src="${escapeHtml(media.url)}" alt="${escapeHtml(exercise.name)}" loading="lazy" decoding="async" data-fallback="${escapeHtml(fallback)}">`;
+    return `<img class="${className || 'exercise-media'}" src="${escapeHtml(media.url)}" alt="${escapeHtml(exercise.name)}" loading="lazy" decoding="async" data-source="${escapeHtml(media.source || 'fallback')}" data-fallback="${escapeHtml(fallback)}">`;
   }
 
   function saveDraftSession() {
@@ -453,6 +456,86 @@
         </article>`).join('');
     }
     $('#homeRoutinesSubtitle').textContent = `${state.routines.length} ${state.routines.length === 1 ? 'rutina guardada' : 'rutinas guardadas'} en la nube`;
+    renderMiniCalendar();
+  }
+
+  function localDateKey(value) {
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  function renderMiniCalendar() {
+    const grid = $('#calendarDaysGrid');
+    const label = $('#calendarMonthLabel');
+    const count = $('#calendarMonthCount');
+    const details = $('#calendarDayDetails');
+    if (!grid || !label || !count || !details) return;
+
+    const year = miniCalendarCursor.getFullYear();
+    const month = miniCalendarCursor.getMonth();
+    const todayKey = localDateKey(new Date());
+    const sessionsByDay = new Map();
+    state.logs.forEach((log) => {
+      const dateValue = log.completed_at || log.finished_at || log.created_at;
+      const key = localDateKey(dateValue);
+      if (!key) return;
+      const sessions = sessionsByDay.get(key) || [];
+      sessions.push(log);
+      sessionsByDay.set(key, sessions);
+    });
+
+    const firstDay = new Date(year, month, 1);
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const mondayOffset = (firstDay.getDay() + 6) % 7;
+    const cells = [];
+    for (let index = 0; index < mondayOffset; index++) {
+      cells.push('<span class="calendar-day" aria-hidden="true"></span>');
+    }
+    for (let day = 1; day <= daysInMonth; day++) {
+      const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const trained = sessionsByDay.has(key);
+      const classes = ['calendar-day'];
+      if (trained) classes.push('is-trained');
+      if (key === todayKey) classes.push('is-today');
+      cells.push(`<button class="${classes.join(' ')}" type="button" ${trained ? `data-calendar-day="${key}"` : 'disabled'} aria-label="${day}${trained ? ', día entrenado' : ''}">${day}</button>`);
+    }
+
+    label.textContent = miniCalendarCursor.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+    const trainedDays = Array.from(sessionsByDay.keys()).filter((key) =>
+      key.startsWith(`${year}-${String(month + 1).padStart(2, '0')}-`)).length;
+    count.textContent = `${trainedDays} ${trainedDays === 1 ? 'día entrenado' : 'días entrenados'} este mes`;
+    grid.innerHTML = cells.join('');
+
+    const selectedSessions = selectedCalendarDay ? sessionsByDay.get(selectedCalendarDay) : null;
+    details.innerHTML = selectedSessions && selectedSessions.length
+      ? selectedSessions.map((log) => {
+        const duration = Number(log.duration_seconds) || 0;
+        const durationLabel = duration >= 3600
+          ? `${Math.floor(duration / 3600)}h ${Math.floor((duration % 3600) / 60)}m`
+          : `${Math.floor(duration / 60)}m`;
+        return `<article class="calendar-session-card"><strong>${escapeHtml(log.name || log.routine_name || 'Entrenamiento')}</strong><span>${durationLabel} · ${escapeHtml(log.total_volume || 0)} kg volumen</span></article>`;
+      }).join('')
+      : '';
+
+    const prev = $('#calendarPrevBtn');
+    const next = $('#calendarNextBtn');
+    if (prev) prev.onclick = () => {
+      miniCalendarCursor = new Date(year, month - 1, 1);
+      selectedCalendarDay = null;
+      renderMiniCalendar();
+    };
+    if (next) next.onclick = () => {
+      miniCalendarCursor = new Date(year, month + 1, 1);
+      selectedCalendarDay = null;
+      renderMiniCalendar();
+    };
+    grid.onclick = (event) => {
+      const button = event.target.closest('[data-calendar-day]');
+      if (!button) return;
+      selectedCalendarDay = button.dataset.calendarDay;
+      renderMiniCalendar();
+    };
   }
 
   function renderHomeCompletedSessions() {
@@ -576,6 +659,52 @@
     return exercise ? exercise.name : id || 'Ejercicio';
   }
 
+  function generateDailyMealPlan(profile, macroTargets, preference) {
+    const targets = {
+      calories: Math.max(1400, Number(macroTargets && macroTargets.calories) || 2000),
+      protein: Math.max(1, Number(macroTargets && macroTargets.protein) || 120),
+      carbs: Math.max(1, Number(macroTargets && macroTargets.carbs) || 220),
+      fat: Math.max(1, Number(macroTargets && macroTargets.fat) || 70)
+    };
+    const variants = {
+      'Estándar': [
+        ['Avena con yogur griego, plátano y nueces', 'Pechuga a la plancha, arroz integral y verduras', 'Yogur griego, avena y fruta', 'Salmón, patata cocida y ensalada'],
+        ['Tostadas integrales con huevo y kiwi', 'Lentejas con pollo y ensalada', 'Requesón, avena y manzana', 'Ternera magra, quinoa y verduras']
+      ],
+      'Rápido / tupper': [
+        ['Overnight oats con yogur y frutos rojos', 'Tupper de pollo, arroz y verduras', 'Batido de leche, avena y plátano', 'Tupper de salmón, patata y ensalada'],
+        ['Yogur con avena y fruta', 'Tupper de pavo, pasta integral y verduras', 'Queso fresco, pan integral y fruta', 'Tupper de merluza, arroz y brócoli']
+      ],
+      'Más proteína': [
+        ['Tortilla de 3 huevos + claras, avena y fruta', 'Pechuga, arroz y verduras', 'Skyr, avena y nueces', 'Pavo, patata y ensalada'],
+        ['Huevos revueltos con claras y tostadas', 'Ternera magra, quinoa y verduras', 'Batido de leche, whey y avena', 'Merluza, arroz y espárragos']
+      ]
+    };
+    const selectedPreference = variants[preference] ? preference : 'Estándar';
+    const option = variants[selectedPreference][mealPlanVariation % variants[selectedPreference].length];
+    const labels = ['Desayuno', 'Comida', 'Merienda / Pre', 'Cena'];
+    const ratios = [0.24, 0.36, 0.17, 0.23];
+    const rows = labels.map((label, index) => {
+      const isLast = index === labels.length - 1;
+      const protein = isLast
+        ? targets.protein - Math.round(targets.protein * ratios.slice(0, index).reduce((sum, ratio) => sum + ratio, 0))
+        : Math.round(targets.protein * ratios[index]);
+      const carbs = isLast
+        ? targets.carbs - Math.round(targets.carbs * ratios.slice(0, index).reduce((sum, ratio) => sum + ratio, 0))
+        : Math.round(targets.carbs * ratios[index]);
+      const fat = isLast
+        ? targets.fat - Math.round(targets.fat * ratios.slice(0, index).reduce((sum, ratio) => sum + ratio, 0))
+        : Math.round(targets.fat * ratios[index]);
+      const calories = protein * 4 + carbs * 4 + fat * 9;
+      return { label, proposal: option[index], calories, protein, carbs, fat };
+    });
+    const calorieTotal = rows.reduce((sum, row) => sum + row.calories, 0);
+    if (calorieTotal !== targets.calories) {
+      rows[rows.length - 1].calories = Math.max(0, rows[rows.length - 1].calories + targets.calories - calorieTotal);
+    }
+    return { rows, targets, profile: profile && profile.diet_goal ? profile.diet_goal : 'maintenance' };
+  }
+
   function renderNutrition() {
     const section = $('#viewDieta');
     const dietLabels = {
@@ -592,6 +721,7 @@
     const protein = Math.round(weight * (state.profile.diet_goal === 'fat_loss' ? 2 : 1.8));
     const fat = Math.round(weight * 0.8);
     const carbs = Math.max(0, Math.round((calories - protein * 4 - fat * 9) / 4));
+    const macroTargets = { calories, protein, carbs, fat };
     const storageKey = `kronos_nutrition_${state.user.id}_${new Date().toDateString()}`;
     let day = { meals: [], water: 0 };
     try { day = Object.assign(day, JSON.parse(localStorage.getItem(storageKey) || '{}')); } catch { localStorage.removeItem(storageKey); }
@@ -623,6 +753,21 @@
           <button id="addWaterBtn" class="btn btn-secondary btn-block" type="button">+ Añadir vaso</button>
           <button id="resetWaterBtn" class="btn btn-ghost-danger btn-block" type="button">Reiniciar</button>
         </div>
+      </div>
+      <div class="glass-card coach-meal-card">
+        <h3 class="card-title">¿Quieres una recomendación de comidas para hoy?</h3>
+        <label class="form-label" for="coachMealPreference">Preferencia opcional</label>
+        <select id="coachMealPreference" class="input-field select-field">
+          <option>Estándar</option>
+          <option>Rápido / tupper</option>
+          <option>Más proteína</option>
+        </select>
+        <div id="coachMealPrompt" class="coach-meal-card__actions">
+          <button id="coachMealYesBtn" class="btn btn-primary" type="button">Sí, prepárame el menú</button>
+          <button id="coachMealNoBtn" class="btn btn-secondary" type="button">Ahora no</button>
+        </div>
+        <button id="coachMealReopenBtn" class="btn btn-secondary btn-block hidden" type="button">Volver a abrir recomendación</button>
+        <div id="coachMealResult" class="coach-meal-result hidden"></div>
       </div>`;
 
     const persist = () => localStorage.setItem(storageKey, JSON.stringify(day));
@@ -646,6 +791,47 @@
       day.water = 0;
       persist();
       renderNutrition();
+    });
+
+    const preferenceSelect = $('#coachMealPreference');
+    const prompt = $('#coachMealPrompt');
+    const result = $('#coachMealResult');
+    const reopen = $('#coachMealReopenBtn');
+    const renderMealPlan = () => {
+      const plan = generateDailyMealPlan(state.profile, macroTargets, preferenceSelect.value);
+      result.innerHTML = `
+        <div class="meal-plan-table-wrap">
+          <table class="meal-plan-table">
+            <thead><tr><th>Comida</th><th>Propuesta realista</th><th>Kcal</th><th>P / C / G (g)</th></tr></thead>
+            <tbody>${plan.rows.map((row) =>
+              `<tr><td>${escapeHtml(row.label)}</td><td>${escapeHtml(row.proposal)}</td><td>${row.calories}</td><td>${row.protein} / ${row.carbs} / ${row.fat}</td></tr>`
+            ).join('')}</tbody>
+            <tfoot><tr><td>Total</td><td>Objetivo diario ajustado</td><td>${plan.targets.calories}</td><td>${plan.targets.protein} / ${plan.targets.carbs} / ${plan.targets.fat}</td></tr></tfoot>
+          </table>
+        </div>
+        <button id="coachMealAnotherBtn" class="btn btn-secondary btn-block" type="button">Otra opción</button>
+        <p class="coach-meal-note">Sugerencia orientativa; no sustituye asesoramiento médico ni nutricional.</p>`;
+      result.classList.remove('hidden');
+      prompt.classList.add('hidden');
+      reopen.classList.add('hidden');
+      const another = $('#coachMealAnotherBtn');
+      if (another) another.addEventListener('click', () => {
+        mealPlanVariation += 1;
+        renderMealPlan();
+      });
+    };
+    $('#coachMealYesBtn').addEventListener('click', () => {
+      mealPlanVariation = 0;
+      renderMealPlan();
+    });
+    $('#coachMealNoBtn').addEventListener('click', () => {
+      prompt.classList.add('hidden');
+      result.classList.add('hidden');
+      reopen.classList.remove('hidden');
+    });
+    reopen.addEventListener('click', () => {
+      prompt.classList.remove('hidden');
+      reopen.classList.add('hidden');
     });
   }
 
@@ -1171,7 +1357,7 @@
           const frameTwo = exerciseMedia(exercise, 2);
           let frame = 1;
           openModal(exercise.name, `
-            <div class="exercise-detail-hero"><img id="exerciseDetailMedia" class="exercise-media exercise-media--large" src="${escapeHtml(media.url)}" alt="${escapeHtml(exercise.name)}" loading="lazy" decoding="async" data-fallback="${escapeHtml(media.fallbackUrl)}"></div>
+            <div class="exercise-detail-hero"><img id="exerciseDetailMedia" class="exercise-media exercise-media--large" src="${escapeHtml(media.url)}" alt="${escapeHtml(exercise.name)}" loading="lazy" decoding="async" data-source="${escapeHtml(media.source || 'fallback')}" data-fallback="${escapeHtml(media.fallbackUrl)}"></div>
             <button id="toggleExercisePoseBtn" class="btn btn-secondary btn-block" type="button">Ver pose final</button>
             <p class="card-desc"><strong>Grupo:</strong> ${escapeHtml(exercise.muscle)} · <strong>Equipo:</strong> ${escapeHtml(exercise.equipment)}</p>
             <p class="card-desc"><strong>Pasos técnicos:</strong></p>
@@ -1183,6 +1369,7 @@
               frame = frame === 1 ? 2 : 1;
               const selected = frame === 1 ? media : frameTwo;
               $('#exerciseDetailMedia').src = selected.url;
+              $('#exerciseDetailMedia').dataset.source = selected.source || 'fallback';
               $('#toggleExercisePoseBtn').textContent = frame === 1 ? 'Ver pose final' : 'Ver pose inicial';
             });
           });

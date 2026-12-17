@@ -1801,6 +1801,143 @@ button {
   flex-shrink: 0;
 }
 
+.exercise-media[data-source="fallback"] {
+  background: #f3f5f8;
+  filter: none;
+}
+
+.exercise-media[data-source="cdn"] {
+  background: #f3f5f8;
+  filter: contrast(1.35) brightness(0.72);
+}
+
+.mini-calendar-card {
+  padding: 14px;
+}
+
+.mini-calendar__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mini-calendar__header > div {
+  text-align: center;
+}
+
+.mini-calendar__weekdays,
+.mini-calendar__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.mini-calendar__weekdays {
+  margin-top: 12px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.mini-calendar__grid {
+  margin-top: 6px;
+}
+
+.calendar-day {
+  min-width: 0;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.calendar-day.is-today {
+  box-shadow: inset 0 0 0 1px var(--cyan);
+}
+
+.calendar-day.is-trained {
+  background: var(--emerald-soft);
+  color: #6ee7b7;
+  cursor: pointer;
+}
+
+.calendar-day.is-trained:hover {
+  background: rgba(16, 185, 129, 0.24);
+}
+
+.mini-calendar__details {
+  margin-top: 10px;
+}
+
+.calendar-session-card {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--pill-bg);
+}
+
+.calendar-session-card strong,
+.calendar-session-card span {
+  display: block;
+}
+
+.coach-meal-card__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.coach-meal-card__actions .btn {
+  flex: 1;
+}
+
+.coach-meal-result {
+  margin-top: 14px;
+}
+
+.meal-plan-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.meal-plan-table {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.meal-plan-table th,
+.meal-plan-table td {
+  padding: 8px;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.meal-plan-table th {
+  color: var(--text-secondary);
+  background: var(--pill-bg);
+}
+
+.meal-plan-table tfoot td {
+  font-weight: 800;
+  background: var(--emerald-soft);
+}
+
+.coach-meal-note {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
 .exercise-media--small {
   width: 42px;
   height: 42px;
@@ -2648,6 +2785,353 @@ button {
   .auth-logo__arc {
     animation: none;
   }
+}
+
+:root {
+  --bg: #0b0e12;
+  --surface: #12171e;
+  --surface-solid: #12171e;
+  --surface-elevated: #171d26;
+  --surface-hover: #1b222c;
+  --pill-bg: #171d26;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-glow: rgba(25, 194, 166, 0.28);
+  --text-primary: #f1f5f9;
+  --text-secondary: #9aa5b1;
+  --text-muted: #697581;
+  --blue: #19c2a6;
+  --blue-hover: #16ab93;
+  --blue-soft: rgba(25, 194, 166, 0.12);
+  --emerald: #19c2a6;
+  --emerald-soft: rgba(25, 194, 166, 0.12);
+  --emerald-row: rgba(25, 194, 166, 0.10);
+  --cyan: #19c2a6;
+  --cyan-soft: rgba(25, 194, 166, 0.10);
+  --radius-sm: 12px;
+  --radius-md: 15px;
+  --radius-lg: 16px;
+}
+
+html,
+body {
+  background: #0b0e12 !important;
+}
+
+body,
+button,
+input,
+select,
+textarea {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+body {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+input,
+select,
+textarea,
+strong,
+.live-metric__value,
+.mini-stat__val,
+.calendar-day,
+.meal-plan-table,
+.workout-name-input {
+  font-variant-numeric: tabular-nums;
+}
+
+.bg-mesh,
+.bg-grid,
+.bg-canvas {
+  opacity: 0 !important;
+  animation: none !important;
+}
+
+.top-bar {
+  background: rgba(11, 14, 18, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom-color: var(--border);
+}
+
+.brand-mark {
+  background: var(--emerald);
+  box-shadow: none;
+  border-radius: 10px;
+}
+
+.brand-eyebrow,
+.eyebrow,
+.form-label,
+.section-subtitle,
+.live-metric__label,
+.mini-calendar__weekdays {
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.brand-eyebrow,
+.eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.top-bar__title,
+.section-title,
+.card-title,
+.coach-pulse__greeting {
+  letter-spacing: -0.01em;
+}
+
+.section-title,
+.card-title {
+  font-weight: 750;
+}
+
+.glass-card,
+.routine-card,
+.session-summary-card,
+.active-exercise-card,
+.calendar-session-card,
+.coach-questionnaire__section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  box-shadow: none;
+}
+
+.glass-card,
+.routine-card,
+.session-summary-card,
+.active-exercise-card {
+  padding: 15px;
+}
+
+.bento-hero {
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+.coach-pulse-card,
+.pulse-glow-high,
+.pulse-glow-normal,
+.pulse-glow-low {
+  box-shadow: none !important;
+  border-color: var(--border) !important;
+}
+
+.coach-avatar {
+  background: var(--emerald);
+  box-shadow: none;
+  border-radius: 11px;
+}
+
+.kpi-pill,
+.badge,
+.filter-pill,
+.select-chip,
+.mood-btn,
+.profile-pill,
+.btn-chip {
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.kpi-pill,
+.badge {
+  font-variant-numeric: tabular-nums;
+}
+
+.btn,
+.icon-btn,
+.mood-btn,
+.filter-pill,
+.select-chip,
+.seg-btn,
+.nav-item,
+.calendar-day {
+  transition: transform 0.12s ease, background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.btn:active,
+.icon-btn:active,
+.mood-btn:active,
+.filter-pill:active,
+.select-chip:active,
+.seg-btn:active,
+.nav-item:active,
+.calendar-day:active {
+  transform: scale(0.98);
+}
+
+.btn-primary,
+.btn-success {
+  background: var(--emerald);
+  border-color: var(--emerald);
+  color: #061713;
+  box-shadow: none;
+}
+
+.btn-primary:hover,
+.btn-success:hover {
+  background: var(--blue-hover);
+  border-color: var(--blue-hover);
+}
+
+.btn-secondary,
+.btn-ghost-danger {
+  background: var(--surface-elevated);
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+.bottom-nav {
+  height: 58px;
+  background: rgba(18, 23, 30, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: none;
+}
+
+.nav-slider {
+  display: none;
+}
+
+.nav-item {
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.nav-item.active {
+  color: var(--emerald);
+}
+
+.mini-calendar-card {
+  padding: 16px;
+}
+
+.mini-calendar__weekdays {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.mini-calendar__grid {
+  gap: 5px;
+}
+
+.calendar-day {
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.calendar-day.is-today {
+  box-shadow: inset 0 0 0 1px var(--text-secondary);
+}
+
+.calendar-day.is-trained {
+  background: var(--emerald-soft);
+  color: var(--emerald);
+}
+
+.calendar-day.is-trained::after {
+  content: "";
+  width: 3px;
+  height: 3px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.calendar-session-card {
+  background: var(--surface-elevated);
+  border-radius: 12px;
+}
+
+.meal-plan-table-wrap {
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.meal-plan-table {
+  min-width: 620px;
+  font-size: 12px;
+}
+
+.meal-plan-table th,
+.meal-plan-table td {
+  border: none;
+  border-bottom: 1px solid var(--border);
+  padding: 10px 8px;
+}
+
+.meal-plan-table th {
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.meal-plan-table th:nth-child(n + 3),
+.meal-plan-table td:nth-child(n + 3) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.meal-plan-table tfoot td {
+  background: transparent;
+  border-bottom: none;
+  color: var(--text-primary);
+}
+
+.input-field,
+.select-field,
+.search-box__input {
+  background: #12171e;
+  border-color: var(--border);
+  border-radius: 11px;
+  box-shadow: none;
+}
+
+.input-field:focus,
+.select-field:focus,
+.search-box__input:focus {
+  border-color: rgba(25, 194, 166, 0.55);
+  box-shadow: none;
+}
+
+.modal-sheet {
+  background: #12171e;
+  border-top-color: var(--border);
+  border-radius: 16px 16px 0 0;
+}
+
+.picker-item,
+.routine-edit-ex,
+.discipline-card {
+  background: var(--surface-elevated);
+  border-color: var(--border);
+  border-radius: 12px;
+}
+
+.exercise-media {
+  background: #f3f5f8;
+  border: 1px solid rgba(13, 21, 32, 0.12);
+  box-shadow: none;
+}
+
+.toast {
+  background: var(--surface-elevated);
+  border-color: var(--border);
+  box-shadow: none;
 }
 
 .hidden,

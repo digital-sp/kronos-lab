@@ -50,7 +50,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=9">
+  <link rel="stylesheet" href="./styles.css?v=11">
 </head>
 <body>
   <div class="bg-fx" aria-hidden="true">
@@ -311,6 +311,21 @@
         </div>
         <div id="homeRoutinesSection" class="card-stack"></div>
 
+        <div class="glass-card mini-calendar-card">
+          <div class="mini-calendar__header">
+            <button id="calendarPrevBtn" class="icon-btn" type="button" aria-label="Mes anterior">‹</button>
+            <div>
+              <h3 id="calendarMonthLabel" class="section-title">Mes actual</h3>
+              <span id="calendarMonthCount" class="section-subtitle">0 días entrenados</span>
+            </div>
+            <button id="calendarNextBtn" class="icon-btn" type="button" aria-label="Mes siguiente">›</button>
+          </div>
+          <div class="mini-calendar__weekdays" aria-hidden="true">
+            <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+          </div>
+          <div id="calendarDaysGrid" class="mini-calendar__grid"></div>
+          <div id="calendarDayDetails" class="mini-calendar__details"></div>
+        </div>
       </section>
 
       <!-- TAB 2: ENTRENOS (RUTINAS + HISTORIAL + CREADOR PRO) -->
@@ -534,7 +549,7 @@
   <!-- TOAST -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <script src="./data/exercises.js?v=7"></script>
-  <script src="./app.js?v=13"></script>
+  <script src="./data/exercises.js?v=8"></script>
+  <script src="./app.js?v=14"></script>
 </body>
 </html>

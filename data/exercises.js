@@ -43,6 +43,7 @@ window.KRONOS_DEFAULTS = (function () {
   const EXERCISE_MEDIA_PROVIDER = {
     mode: 'workout-guide',
     cdnBase: 'https://cdn.jsdelivr.net/npm/@bryllim/workout-guide@1.0.0/assets',
+    cdnFramesUsable: false,
     getSlug(exercise) {
       return exercise && exercise.mediaSlug ? exercise.mediaSlug : null;
     },
@@ -54,16 +55,18 @@ window.KRONOS_DEFAULTS = (function () {
     getFallbackUrl(exercise) {
       const muscle = exercise && exercise.muscle ? exercise.muscle : 'Full Body';
       const discipline = exercise && exercise.discipline ? exercise.discipline : 'Fuerza';
-      const accent = /Combate|Cardio/.test(discipline) ? '#06b6d4' : '#10b981';
+      const accent = /Combate|Cardio/.test(discipline) ? '#06b6d4' : '#14b8a6';
       const label = String(muscle).slice(0, 18);
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" rx="256" fill="#fff"/><circle cx="256" cy="150" r="48" fill="${accent}"/><path d="M256 205c-56 0-100 44-100 100v78h42v-78c0-32 26-58 58-58s58 26 58 58v78h42v-78c0-56-44-100-100-100Z" fill="#111827"/><path d="M196 383h120" stroke="${accent}" stroke-width="22" stroke-linecap="round"/><text x="256" y="458" text-anchor="middle" font-family="Arial,sans-serif" font-size="24" font-weight="700" fill="#334155">${label}</text></svg>`;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" rx="256" fill="#f3f5f8"/><circle cx="256" cy="150" r="48" fill="${accent}" stroke="#0d1520" stroke-width="8"/><path d="M256 205c-56 0-100 44-100 100v78h42v-78c0-32 26-58 58-58s58 26 58 58v78h42v-78c0-56-44-100-100-100Z" fill="#0d1520"/><path d="M196 383h120" stroke="${accent}" stroke-width="22" stroke-linecap="round"/><text x="256" y="458" text-anchor="middle" font-family="Arial,sans-serif" font-size="24" font-weight="700" fill="#0d1520">${label}</text></svg>`;
       return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
     },
     getMedia(exercise, frame) {
+      const cdnUrl = this.cdnFramesUsable ? this.getFrameUrl(exercise, frame) : null;
       return {
-        url: this.getFrameUrl(exercise, frame) || this.getFallbackUrl(exercise),
+        url: cdnUrl || this.getFallbackUrl(exercise),
         fallbackUrl: this.getFallbackUrl(exercise),
-        hasExactSlug: Boolean(this.getSlug(exercise))
+        hasExactSlug: Boolean(this.getSlug(exercise)),
+        source: cdnUrl ? 'cdn' : 'fallback'
       };
     },
     getRepDbLocal(exercise) {
