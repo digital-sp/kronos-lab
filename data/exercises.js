@@ -57,7 +57,7 @@ window.KRONOS_DEFAULTS = (function () {
       const discipline = exercise && exercise.discipline ? exercise.discipline : 'Fuerza';
       const accent = /Combate|Cardio/.test(discipline) ? '#06b6d4' : '#14b8a6';
       const label = String(muscle).slice(0, 18);
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" rx="256" fill="#f3f5f8"/><circle cx="256" cy="150" r="48" fill="${accent}" stroke="#0d1520" stroke-width="8"/><path d="M256 205c-56 0-100 44-100 100v78h42v-78c0-32 26-58 58-58s58 26 58 58v78h42v-78c0-56-44-100-100-100Z" fill="#0d1520"/><path d="M196 383h120" stroke="${accent}" stroke-width="22" stroke-linecap="round"/><text x="256" y="458" text-anchor="middle" font-family="Arial,sans-serif" font-size="24" font-weight="700" fill="#0d1520">${label}</text></svg>`;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" rx="256" fill="#f4f4f5"/><circle cx="256" cy="150" r="48" fill="${accent}" stroke="#232327" stroke-width="8"/><path d="M256 205c-56 0-100 44-100 100v78h42v-78c0-32 26-58 58-58s58 26 58 58v78h42v-78c0-56-44-100-100-100Z" fill="#232327"/><path d="M196 383h120" stroke="${accent}" stroke-width="22" stroke-linecap="round"/><text x="256" y="458" text-anchor="middle" font-family="Arial,sans-serif" font-size="24" font-weight="700" fill="#232327">${label}</text></svg>`;
       return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
     },
     getMedia(exercise, frame) {
@@ -80,12 +80,30 @@ window.KRONOS_DEFAULTS = (function () {
     }
   };
 
-  function inferMuscleMap(muscle, name, discipline) {
+  function inferMuscleMap(muscle, name, discipline, cardioMode) {
     const text = String(name || '').toLowerCase();
     let primary = 'core';
     let secondary = [];
 
-    if (muscle === 'Pecho') {
+    if (cardioMode === 'Natación') {
+      primary = 'core';
+      secondary = ['hombros', 'cuadriceps'];
+    } else if (cardioMode === 'Ciclismo') {
+      primary = 'cuadriceps';
+      secondary = ['gluteo', 'core'];
+    } else if (cardioMode === 'Máquinas de cardio' && /remo|skierg/i.test(name)) {
+      primary = 'espalda';
+      secondary = ['antebrazos', 'core'];
+    } else if (cardioMode === 'Máquinas de cardio') {
+      primary = 'cuadriceps';
+      secondary = ['core', 'hombros'];
+    } else if (cardioMode === 'Caminar') {
+      primary = 'cuadriceps';
+      secondary = ['gluteo', 'gemelos'];
+    } else if (cardioMode === 'Running') {
+      primary = 'cuadriceps';
+      secondary = ['gluteo', 'gemelos'];
+    } else if (muscle === 'Pecho') {
       primary = 'pecho';
       secondary = ['hombros', 'triceps'];
     } else if (muscle === 'Espalda') {
@@ -134,12 +152,44 @@ window.KRONOS_DEFAULTS = (function () {
     return { primaryMuscle: primary, secondaryMuscles: secondary };
   }
 
-  function ex(id, name, muscle, equipment, discipline, spaces, anim, steps) {
-    const muscleMap = inferMuscleMap(muscle, name, discipline);
+  function inferCardioSubmode(cardioMode, name) {
+    const text = String(name || '').toLowerCase();
+    if (cardioMode === 'Caminar') {
+      return /cinta|inclinaci[oó]n|inclinada|pendiente/.test(text) ? 'Cinta' : 'Calle / aire libre';
+    }
+    if (cardioMode === 'Running') {
+      if (/series|intervalos/.test(text)) return 'Series / Intervalos';
+      if (/tempo|umbral/.test(text)) return 'Tempo / Ritmo umbral';
+      if (/cuesta|progresivo/.test(text)) return 'Cuestas / Progresivo';
+      return 'Rodaje suave';
+    }
+    if (cardioMode === 'Natación') {
+      if (/técnica|estilos/.test(text)) return 'Técnica y estilos';
+      if (/series|velocidad/.test(text)) return 'Series de velocidad';
+      return 'Fondo continuo';
+    }
+    if (cardioMode === 'Ciclismo') {
+      if (/intervalos|potencia/.test(text)) return 'Intervalos';
+      if (/subida|cuesta/.test(text)) return 'Cuestas';
+      return 'Aeróbico / cadencia';
+    }
+    if (cardioMode === 'Máquinas de cardio') {
+      if (/remo/.test(text)) return 'Remo indoor';
+      if (/bici|bike|tabata/.test(text)) return 'Bici de aire / estática';
+      if (/skierg/.test(text)) return 'SkiErg';
+      if (/el[ií]ptica/.test(text)) return 'Elíptica';
+    }
+    return null;
+  }
+
+  function ex(id, name, muscle, equipment, discipline, spaces, anim, steps, cardioMode) {
+    const muscleMap = inferMuscleMap(muscle, name, discipline, cardioMode);
     return {
       id, name, muscle, equipment, discipline, spaces, anim, steps,
       primaryMuscle: muscleMap.primaryMuscle,
       secondaryMuscles: muscleMap.secondaryMuscles,
+      cardioMode: cardioMode || null,
+      cardioSubmode: cardioMode ? inferCardioSubmode(cardioMode, name) : null,
       mediaSlug: VERIFIED_MEDIA_SLUGS[id] || null,
       custom: false
     };
@@ -518,7 +568,113 @@ window.KRONOS_DEFAULTS = (function () {
       'Mantén espalda neutra y ritmo constante.'
     ]),
 
-    // --- CARDIO (8 esenciales) ---
+    // --- CARDIO: ramas independientes ---
+    ex('ex-caminar-cinta-inclinacion', 'Inclinación / Power walking (cinta)', 'Cardio / Combate', 'Cinta', 'Cardio', ['gym', 'home'], 'squat', [
+      'Ajusta inclinación moderada y velocidad de power walking.',
+      'Mantén torso erguido y brazos activos sin agarrarte.',
+      'Sostén ritmo cómodo durante 20-30 minutos.'
+    ], 'Caminar'),
+    ex('ex-caminar-recuperacion-activa', 'Recuperación activa suave (Zona 1-2)', 'Cardio / Combate', 'Peso corporal', 'Cardio', ['gym', 'home', 'park'], 'squat', [
+      'Camina a ritmo conversacional sin impacto excesivo.',
+      'Mantén respiración nasal o cómoda durante 15-30 minutos.',
+      'Usa esta sesión para recuperar sin fatiga acumulada.'
+    ], 'Caminar'),
+    ex('ex-caminar-cinta-intervalos', 'Intervalos ritmo / pendiente (cinta)', 'Cardio / Combate', 'Cinta', 'Cardio', ['gym', 'home'], 'squat', [
+      'Alterna 2 minutos rápidos con 2 minutos suaves.',
+      'Varía pendiente sin perder postura ni zancada.',
+      'Completa 6-10 bloques según nivel.'
+    ], 'Caminar'),
+    ex('ex-caminar-calle-constante', 'Caminata rápida constante (calle)', 'Cardio / Combate', 'Peso corporal', 'Cardio', ['park', 'home'], 'squat', [
+      'Camina rápido manteniendo ritmo conversacional.',
+      'Usa una ruta plana y registra tiempo o distancia.',
+      'Termina con 5 minutos suaves.'
+    ], 'Caminar'),
+    ex('ex-caminar-calle-cuestas', 'Ruta con cuestas (calle)', 'Cardio / Combate', 'Peso corporal', 'Cardio', ['park', 'home'], 'squat', [
+      'Busca una ruta con pendientes suaves.',
+      'Sube con zancada firme y baja con control.',
+      'Alterna cuesta y llano sin correr.'
+    ], 'Caminar'),
+
+    ex('ex-running-zona2', 'Rodaje suave (Zona 2)', 'Cardio / Combate', 'Peso corporal', 'Cardio', ['gym', 'park', 'home'], 'squat', [
+      'Mantén ritmo conversacional y cadencia estable.',
+      'Aterriza suave bajo el centro de gravedad.',
+      'Sostén 30-45 minutos sin acelerar.'
+    ], 'Running'),
+    ex('ex-running-series', 'Series / Intervalos (cinta o pista)', 'Cardio / Combate', 'Peso corporal', 'Cardio', ['gym', 'park'], 'squat', [
+      'Calienta 10 minutos antes de las series.',
+      'Corre 30-60 segundos rápido y recupera 60-90 segundos.',
+      'Mantén técnica limpia durante cada repetición.'
+    ], 'Running'),
+    ex('ex-running-tempo', 'Tempo / Ritmo umbral', 'Cardio / Combate', 'Peso corporal', 'Cardio', ['gym', 'park'], 'squat', [
+      'Inicia con 10 minutos suaves.',
+      'Sostén un ritmo exigente pero controlado durante 15-25 minutos.',
+      'Finaliza con 10 minutos de enfriamiento.'
+    ], 'Running'),
+    ex('ex-running-cuestas', 'Cuestas / Progresivo', 'Cardio / Combate', 'Peso corporal', 'Cardio', ['park', 'gym'], 'squat', [
+      'Sube con postura erguida y pasos cortos.',
+      'Recupera en llano o bajada suave.',
+      'Termina con 10 minutos progresivos.'
+    ], 'Running'),
+
+    ex('ex-natacion-tecnica', 'Técnica y estilos (crol, espalda, braza)', 'Cardio / Combate', 'Piscina', 'Cardio', ['gym'], 'squat', [
+      'Trabaja 25-50 m con técnica y pausas cortas.',
+      'Usa tabla o pull buoy solo para aislar el patrón.',
+      'Alterna estilos sin perder alineación corporal.'
+    ], 'Natación'),
+    ex('ex-natacion-series', 'Series de velocidad (25m / 50m / 100m)', 'Cardio / Combate', 'Piscina', 'Cardio', ['gym'], 'squat', [
+      'Calienta 300-500 m suaves.',
+      'Realiza series de 25, 50 o 100 m a ritmo rápido.',
+      'Recupera 30-60 segundos entre series.'
+    ], 'Natación'),
+    ex('ex-natacion-fondo', 'Fondo continuo aeróbico', 'Cardio / Combate', 'Piscina', 'Cardio', ['gym'], 'squat', [
+      'Nada a ritmo continuo y conversacional.',
+      'Mantén respiración estable y técnica uniforme.',
+      'Sostén 20-45 minutos según nivel.'
+    ], 'Natación'),
+
+    ex('ex-ciclismo-zona2', 'Rodaje aeróbico / cadencia', 'Cardio / Combate', 'Bicicleta', 'Cardio', ['gym', 'park', 'home'], 'squat', [
+      'Ajusta sillín y mantén cadencia fluida.',
+      'Sostén Zona 2 con respiración controlada.',
+      'Completa 30-45 minutos sin saltos de intensidad.'
+    ], 'Ciclismo'),
+    ex('ex-ciclismo-intervalos', 'Intervalos de resistencia / potencia', 'Cardio / Combate', 'Bicicleta', 'Cardio', ['gym', 'park'], 'squat', [
+      'Calienta 10 minutos.',
+      'Alterna 1-3 minutos fuertes con recuperación suave.',
+      'Mantén cadencia estable y postura relajada.'
+    ], 'Ciclismo'),
+    ex('ex-ciclismo-cuestas', 'Simulación de subida / cuestas', 'Cardio / Combate', 'Bicicleta', 'Cardio', ['gym', 'park'], 'squat', [
+      'Sube resistencia o busca pendiente sostenida.',
+      'Mantén torso estable y pedaleo circular.',
+      'Recupera en llano antes del siguiente bloque.'
+    ], 'Ciclismo'),
+
+    ex('ex-maquinas-remo-constante', 'Remo indoor: ritmo constante', 'Cardio / Combate', 'Remo indoor', 'Cardio', ['gym', 'box'], 'pull', [
+      'Empuja con piernas, torso y brazos en ese orden.',
+      'Mantén ritmo constante y espalda neutra.',
+      'Sostén 20-30 minutos a esfuerzo aeróbico.'
+    ], 'Máquinas de cardio'),
+    ex('ex-maquinas-remo-intervalos', 'Remo indoor: intervalos por metros', 'Cardio / Combate', 'Remo indoor', 'Cardio', ['gym', 'box'], 'pull', [
+      'Realiza bloques de 250-500 m a ritmo fuerte.',
+      'Recupera 60-90 segundos con remada suave.',
+      'Mantén técnica estable durante cada bloque.'
+    ], 'Máquinas de cardio'),
+    ex('ex-maquinas-air-bike', 'Bici de aire / estática: intervalos o Tabata', 'Cardio / Combate', 'Bici de aire', 'Cardio', ['gym', 'box'], 'punch', [
+      'Coordina brazos y piernas en el sprint.',
+      'Usa 20s fuertes / 40s suaves o bloques Tabata.',
+      'Recupera con pedaleo ligero.'
+    ], 'Máquinas de cardio'),
+    ex('ex-maquinas-skierg', 'SkiErg: intervalos técnicos', 'Cardio / Combate', 'SkiErg', 'Cardio', ['gym', 'box'], 'pull', [
+      'Tira desde hombros y core, sin encoger la espalda.',
+      'Realiza 30-60 segundos fuertes y recupera.',
+      'Mantén retorno controlado de brazos.'
+    ], 'Máquinas de cardio'),
+    ex('ex-maquinas-eliptica', 'Elíptica: ritmo continuo', 'Cardio / Combate', 'Elíptica', 'Cardio', ['gym', 'home'], 'squat', [
+      'Ajusta resistencia para ritmo sostenido.',
+      'Mantén postura erguida y pasos completos.',
+      'Sostén 20-40 minutos en Zona 2.'
+    ], 'Máquinas de cardio'),
+
+    // --- LEGACY CARDIO (compatibilidad) ---
     ex('ex-rodaje-continuo', 'Rodaje continuo en exterior / cinta', 'Cardio / Combate', 'Peso corporal', 'Cardio', ['gym', 'park', 'home'], 'squat', [
       'Mantén cadencia constante y postura erguida sin tensar hombros.',
       'Respira de forma rítmica manteniendo un esfuerzo aeróbico sostenible.',
@@ -558,7 +714,7 @@ window.KRONOS_DEFAULTS = (function () {
       'Alterna 2 minutos de trote cómodo con 1 minuto a ritmo fuerte.',
       'Adapta los cambios según terreno y sensaciones.',
       'Enfría con 5 minutos de caminata al terminar.'
-    ])
+    ], 'Caminar')
   ];
 
   const INITIAL_ROUTINES = [

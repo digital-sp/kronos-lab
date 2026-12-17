@@ -1,11 +1,11 @@
-const CACHE_NAME = 'kronos-lab-cache-v16';
+const CACHE_NAME = 'kronos-lab-cache-v18';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './styles.css?v=15',
+  './styles.css?v=16',
   './supabase-config.js?v=6',
-  './app.js?v=19',
-  './data/exercises.js?v=9',
+  './app.js?v=21',
+  './data/exercises.js?v=11',
   './assets/body-front.svg',
   './assets/body-back.svg',
   './assets/body-anatomy/LICENSE',

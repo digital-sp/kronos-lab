@@ -126,7 +126,7 @@
             group.style.fill = '#f59e0b';
             group.style.opacity = '0.55';
           } else {
-            group.style.fill = '#1e293b';
+            group.style.fill = '#232327';
             group.style.opacity = '0.72';
           }
         });
@@ -1201,10 +1201,31 @@
         <label class="form-label">Estructura<select id="coachFunctionalStructure" class="input-field select-field" required><option value="">Selecciona...</option><option>EMOM</option><option>AMRAP</option><option>For Time</option><option>Circuito</option></select></label>
       </div>` : ''}
       ${selected.has('Cardio') ? `<div class="coach-questionnaire__section"><h4>Cardio</h4>
-        <label class="form-label">Modalidad<select id="coachCardioMode" class="input-field select-field" required><option value="">Selecciona...</option><option>Running</option><option>Ciclismo</option><option>Remo</option><option>Natación</option><option>Ergómetros</option></select></label>
+        <label class="form-label">Rama de cardio<select id="coachCardioMode" class="input-field select-field" required><option value="">Selecciona...</option><option>Caminar</option><option>Running</option><option>Natación</option><option>Ciclismo</option><option>Máquinas de cardio</option></select></label>
+        <label class="form-label">Modalidad específica<select id="coachCardioSubmode" class="input-field select-field" required><option value="">Selecciona una rama...</option></select></label>
+        <p class="card-desc">Máquinas de cardio: remo, bici, elíptica o SkiErg.</p>
         <label class="form-label">Zona<select id="coachCardioZone" class="input-field select-field" required><option value="">Selecciona...</option><option>Zona 2 Base aeróbica</option><option>Umbral de lactato</option><option>Intervalos VO2 Max</option></select></label>
       </div>` : ''}
     `;
+  }
+
+  function normalizeCardioMode(value) {
+    const normalized = String(value || '').trim().toLowerCase();
+    if (normalized === 'ergometros' || normalized === 'máquinas de cardio' || normalized === 'maquinas de cardio') {
+      return 'Máquinas de cardio';
+    }
+    return value || '';
+  }
+
+  function cardioSubmodeOptions(mode) {
+    const options = {
+      Caminar: ['Cinta', 'Calle / aire libre'],
+      Running: ['Rodaje suave', 'Series / Intervalos', 'Tempo / Ritmo umbral', 'Cuestas / Progresivo'],
+      Natación: ['Técnica y estilos', 'Series de velocidad', 'Fondo continuo'],
+      Ciclismo: ['Aeróbico / cadencia', 'Intervalos', 'Cuestas'],
+      'Máquinas de cardio': ['Remo indoor', 'Bici de aire / estática', 'SkiErg', 'Elíptica']
+    };
+    return options[normalizeCardioMode(mode)] || [];
   }
 
   function readCoachParams(disciplines) {
@@ -1230,7 +1251,8 @@
       params.functionalStructure = value('coachFunctionalStructure');
     }
     if (disciplines.includes('Cardio')) {
-      params.cardioMode = value('coachCardioMode');
+      params.cardioMode = normalizeCardioMode(value('coachCardioMode'));
+      params.cardioSubmode = value('coachCardioSubmode');
       params.cardioZone = value('coachCardioZone');
     }
     return params;
@@ -1258,6 +1280,7 @@
     }
     if (params.disciplines.includes('Cardio')) {
       if (!params.cardioMode) required.push('modalidad cardio');
+      if (!params.cardioSubmode) required.push('modalidad específica');
       if (!params.cardioZone) required.push('zona cardio');
     }
     return required;
@@ -1315,15 +1338,9 @@
       if (params.functionalMode === 'Atlético') return /thruster|trineo|cajón|burpee|wall/.test(name);
       return true;
     };
-    const cardioMatches = (exercise) => {
-      const name = exercise.name.toLowerCase();
-      if (params.cardioMode === 'Running') return /rodaje|fartlek|velocidad|intervalos/.test(name);
-      if (params.cardioMode === 'Ciclismo') return /bici|bicicleta|ciclismo/.test(name);
-      if (params.cardioMode === 'Remo') return /remo/.test(name);
-      if (params.cardioMode === 'Natación') return /natación|swim/.test(name);
-      if (params.cardioMode === 'Ergómetros') return /remo|bike|air bike|bici/.test(name);
-      return true;
-    };
+    const cardioMatches = (exercise) =>
+      exercise.cardioMode === normalizeCardioMode(params.cardioMode) &&
+      exercise.cardioSubmode === params.cardioSubmode;
     const disciplinePool = (discipline) => DEFAULTS.INITIAL_EXERCISES.filter((exercise) =>
       (exercise.discipline === discipline ||
         (discipline === 'Fuerza / Hipertrofia' && exercise.discipline === 'Fuerza')) &&
@@ -1416,6 +1433,26 @@
         const groupsWrap = $('#coachStrengthGroupsWrap');
         if (groupsWrap && distribution) {
           groupsWrap.classList.toggle('hidden', distribution.value !== 'Grupos específicos');
+        }
+        const cardioMode = $('#coachCardioMode');
+        const cardioSubmode = $('#coachCardioSubmode');
+        if (cardioMode && cardioSubmode) {
+          const mode = normalizeCardioMode(cardioMode.value);
+          let selectedValue = cardioSubmode.value || cardioSubmode.dataset.selected || '';
+          if (cardioMode.dataset.lastMode !== mode) {
+            cardioMode.dataset.lastMode = mode;
+            selectedValue = '';
+            delete cardioSubmode.dataset.selected;
+          } else if (cardioSubmode.value) {
+            cardioSubmode.dataset.selected = cardioSubmode.value;
+          }
+          const options = cardioSubmodeOptions(mode);
+          cardioSubmode.innerHTML = `<option value="">Selecciona...</option>${options.map((option) =>
+            `<option>${escapeHtml(option)}</option>`).join('')}`;
+          if (selectedValue && options.includes(selectedValue)) {
+            cardioSubmode.value = selectedValue;
+            cardioSubmode.dataset.selected = selectedValue;
+          }
         }
         if (!warning || !button) return;
         const missing = validateCoachParams(readCoachParams(draft.disciplines));
@@ -2255,7 +2292,7 @@
       vx: (Math.random() - 0.5) * 11,
       vy: (Math.random() - 0.5) * 11,
       radius: 1.1 + Math.random() * 1.4,
-      color: index % 2 ? '6, 182, 212' : '16, 185, 129'
+      color: index % 2 ? '244, 244, 245' : '25, 194, 166'
     }));
     let width = 0;
     let height = 0;
@@ -2311,8 +2348,8 @@
       pointerY += (pointerTargetY - pointerY) * 0.055;
       context.clearRect(0, 0, width, height);
 
-      drawWave(timestamp, 0.2, 'rgba(16, 185, 129, 0.02)', 'rgba(6, 182, 212, 0.38)');
-      drawWave(timestamp, 1.45, 'rgba(6, 182, 212, 0.02)', 'rgba(16, 185, 129, 0.28)');
+      drawWave(timestamp, 0.2, 'rgba(255, 255, 255, 0.018)', 'rgba(25, 194, 166, 0.26)');
+      drawWave(timestamp, 1.45, 'rgba(25, 194, 166, 0.018)', 'rgba(255, 255, 255, 0.16)');
 
       const reach = 185;
       particles.forEach((particle) => {
