@@ -455,6 +455,7 @@
         exerciseId: item.exerciseId || item.exercise_id || item.id,
         name: item.name || '',
         sets: Number(item.sets) || 3,
+        blocks: Number(item.blocks) || null,
         reps: Number(item.reps) || 10,
         restSec: Number(item.restSec || item.rest_sec) || 90,
         note: typeof item.note === 'string' ? item.note : ''
@@ -470,6 +471,7 @@
         exerciseId: exercise.exerciseId,
         name: exercise.name,
         sets: exercise.sets,
+        blocks: exercise.blocks || null,
         reps: exercise.reps,
         restSec: exercise.restSec,
         note: typeof exercise.note === 'string' ? exercise.note : ''
@@ -594,7 +596,7 @@
     $('#homeStreakBadge').innerHTML = `${metricIconSvg('streak')}<span>${streak} ${streak === 1 ? 'día' : 'días'} de racha</span>`;
     const latestPr = findLatestPr();
     $('#homeLatestPrBadge').innerHTML = `${metricIconSvg('trophy')}<span>${latestPr ? `PR · ${escapeHtml(latestPr.exercise)}` : 'Sin PR todavía'}</span>`;
-    const weeklyVolume = week.reduce((sum, log) => sum + (Number(log.total_volume) || 0), 0);
+    const weeklyVolume = week.reduce((sum, log) => sum + calculateLogVolume(log), 0);
     const weeklySeconds = week.reduce((sum, log) => sum + (Number(log.duration_seconds) || 0), 0);
     $('#homeWeeklyVolume').textContent = formatWeeklyVolume(weeklyVolume);
     $('#homeWeeklyTime').textContent = formatWeeklyDuration(weeklySeconds);
@@ -667,7 +669,7 @@
         const durationLabel = duration >= 3600
           ? `${Math.floor(duration / 3600)}h ${Math.floor((duration % 3600) / 60)}m`
           : `${Math.floor(duration / 60)}m`;
-        return `<article class="calendar-session-card"><strong>${escapeHtml(log.name || log.routine_name || 'Entrenamiento')}</strong><span>${durationLabel} · ${escapeHtml(log.total_volume || 0)} kg volumen</span></article>`;
+        return `<article class="calendar-session-card"><strong>${escapeHtml(log.name || log.routine_name || 'Entrenamiento')}</strong><span>${durationLabel} · ${sessionMetricLabel(log)}</span></article>`;
       }).join('')
       : '';
 
@@ -717,14 +719,14 @@
         : `${Math.floor(duration / 60)}m`;
       return `<article class="session-summary-card">
         <div class="session-summary-card__head">
-          <div><h4>${escapeHtml(log.name || log.routine_name || 'Entrenamiento')}</h4><span>${durationLabel} · ${escapeHtml(log.total_volume || 0)} kg volumen</span></div>
-          <span class="badge badge-emerald">${escapeHtml(log.total_sets || workoutSets(log).length)} series</span>
+          <div><h4>${escapeHtml(log.name || log.routine_name || 'Entrenamiento')}</h4><span>${durationLabel} · ${sessionMetricLabel(log)}</span></div>
+          <span class="badge badge-emerald">${logCountLabel(log)}</span>
         </div>
         <div class="session-summary-card__exercises">${visible.map(({ exercise, sets }) =>
-          `<div class="session-exercise-chip">${exerciseMediaHtml(exercise || { name: 'Ejercicio', muscle: 'Full Body' }, 'exercise-media exercise-media--small')}<span>${sets} series · ${escapeHtml(exercise ? exercise.name : 'Ejercicio')}</span></div>`
+          `<div class="session-exercise-chip">${exerciseMediaHtml(exercise || { name: 'Ejercicio', muscle: 'Full Body' }, 'exercise-media exercise-media--small')}<span>${sets} ${exerciseCountUnit(exercise)} · ${escapeHtml(exercise ? exercise.name : 'Ejercicio')}</span></div>`
         ).join('')}</div>
         ${extra > 0 ? `<button class="btn-link" type="button" data-expand-session="${logIndex}">Ver ${extra} ejercicios más</button><div class="session-summary-card__extra hidden">${entries.slice(3).map(({ exercise, sets }) =>
-          `<div class="session-exercise-chip">${exerciseMediaHtml(exercise || { name: 'Ejercicio', muscle: 'Full Body' }, 'exercise-media exercise-media--small')}<span>${sets} series · ${escapeHtml(exercise ? exercise.name : 'Ejercicio')}</span></div>`
+          `<div class="session-exercise-chip">${exerciseMediaHtml(exercise || { name: 'Ejercicio', muscle: 'Full Body' }, 'exercise-media exercise-media--small')}<span>${sets} ${exerciseCountUnit(exercise)} · ${escapeHtml(exercise ? exercise.name : 'Ejercicio')}</span></div>`
         ).join('')}</div>` : ''}
       </article>`;
     }).join('');
@@ -740,6 +742,93 @@
       : [entry]);
   }
 
+  function calculateLogVolume(log) {
+    return workoutSets(log).reduce((sum, set) => {
+      const exerciseId = set.exercise_id || set.exerciseId;
+      const exercise = state.exercises.find((entry) => entry.id === exerciseId)
+        || (set.exercise_name ? { name: set.exercise_name } : null);
+      if (!exercise) return sum;
+      const mode = set.tracking_mode || exerciseTrackingMode(exercise);
+      const weight = Number(set.weight_kg || set.kg) || 0;
+      const reps = Number(set.reps) || 0;
+      if (mode === 'strength') return sum + weight * reps;
+      if (mode === 'bodyweight_reps' && weight > 0) return sum + weight * reps;
+      return sum;
+    }, 0);
+  }
+
+  function exerciseCountUnit(exercise) {
+    const mode = exerciseTrackingMode(exercise || {});
+    if (mode === 'combat') return 'asaltos';
+    if (['cardio_distance', 'walking', 'swim', 'erg'].includes(mode)) return 'bloques';
+    return 'series';
+  }
+
+  function sessionMetricLabel(log) {
+    const sets = workoutSets(log);
+    const modes = sets.map((set) => {
+      const exercise = state.exercises.find((entry) =>
+        entry.id === (set.exercise_id || set.exerciseId))
+        || (set.exercise_name ? { name: set.exercise_name } : null);
+      return exercise ? exerciseTrackingMode(exercise) : null;
+    });
+    const hasLoad = modes.some((mode) => mode === 'strength'
+      || (mode === 'bodyweight_reps' && sets.some((set) => Number(set.weight_kg || set.kg) > 0)));
+    if (hasLoad) return `${Math.round(calculateLogVolume(log) * 10) / 10} kg volumen`;
+    if (modes.length && modes.every((mode) => mode === 'combat')) {
+      return `${sets.length} asaltos`;
+    }
+    if (modes.length && modes.every((mode) => mode === 'bodyweight_reps')) {
+      const reps = sets.reduce((sum, set) => sum + (Number(set.reps) || 0), 0);
+      return `${reps} reps`;
+    }
+    if (modes.length && modes.every((mode) => mode === 'timed_hold')) {
+      const seconds = sets.reduce((sum, set) => sum + (Number(set.seconds) || 0), 0);
+      return `${seconds} seg`;
+    }
+    const meters = sets.reduce((sum, set) => {
+      const exercise = state.exercises.find((entry) =>
+        entry.id === (set.exercise_id || set.exerciseId))
+        || (set.exercise_name ? { name: set.exercise_name } : null);
+      const mode = exercise ? exerciseTrackingMode(exercise) : null;
+      if (mode === 'swim' || mode === 'erg') return sum + (Number(set.meters) || 0);
+      if (mode === 'cardio_distance' && set.unit === 'm') return sum + (Number(set.distance) || 0);
+      return sum;
+    }, 0);
+    const kilometers = sets.reduce((sum, set) => {
+      const exercise = state.exercises.find((entry) =>
+        entry.id === (set.exercise_id || set.exerciseId))
+        || (set.exercise_name ? { name: set.exercise_name } : null);
+      const mode = exercise ? exerciseTrackingMode(exercise) : null;
+      if (mode === 'walking') return sum + (Number(set.distance) || 0);
+      if (mode === 'cardio_distance' && set.unit !== 'm') return sum + (Number(set.distance) || 0);
+      return sum;
+    }, 0);
+    if (meters > 0) return `${meters.toLocaleString('es-ES', { maximumFractionDigits: 0 })} m`;
+    if (kilometers > 0) return `${Math.round(kilometers * 10) / 10} km`;
+    return `${sets.length} bloques`;
+  }
+
+  function logCountLabel(log) {
+    const sets = workoutSets(log);
+    const modes = sets.map((set) => {
+      const exercise = state.exercises.find((entry) =>
+        entry.id === (set.exercise_id || set.exerciseId))
+        || (set.exercise_name ? { name: set.exercise_name } : null);
+      return exercise ? exerciseTrackingMode(exercise) : null;
+    });
+    if (modes.length && modes.every((mode) => mode === 'combat')) return `${sets.length} asaltos`;
+    if (modes.length && modes.every((mode) =>
+      ['cardio_distance', 'walking', 'swim', 'erg'].includes(mode))) return `${sets.length} bloques`;
+    return `${sets.length} series`;
+  }
+
+  function routineItemCountLabel(item) {
+    const exercise = state.exercises.find((entry) => entry.id === item.exerciseId);
+    const count = workoutBlockCount(item, exercise);
+    return `${count} ${exerciseCountUnit(exercise)}`;
+  }
+
   function findLatestPr() {
     const chronological = state.logs.slice().sort((a, b) =>
       new Date(a.completed_at || a.finished_at || a.created_at || 0) -
@@ -749,8 +838,12 @@
     chronological.forEach((log) => {
       workoutSets(log).forEach((set) => {
         const exerciseId = set.exercise_id || set.exerciseId;
+        const exercise = state.exercises.find((entry) => entry.id === exerciseId)
+          || (set.exercise_name ? { name: set.exercise_name } : null);
+        if (!exercise) return;
+        const mode = set.tracking_mode || exerciseTrackingMode(exercise || {});
         const weight = Number(set.weight_kg || set.kg) || 0;
-        if (!exerciseId || weight <= 0) return;
+        if (!exerciseId || weight <= 0 || (mode !== 'strength' && mode !== 'bodyweight_reps')) return;
         if (weight > (bestByExercise.get(exerciseId) || 0)) {
           latest = { exercise: set.exercise_name || exerciseName(exerciseId), log };
           bestByExercise.set(exerciseId, weight);
@@ -776,14 +869,14 @@
               <button class="icon-btn" type="button" data-action="delete-routine" data-id="${escapeHtml(routine.id)}" aria-label="Eliminar">🗑️</button>
             </div>
           </div>
-          <ul class="routine-card__exercises">${routine.exercises.slice(0, 5).map((item) => `<li><span>${escapeHtml(exerciseName(item.exerciseId))}</span><span>${item.sets} series</span></li>`).join('')}</ul>
+          <ul class="routine-card__exercises">${routine.exercises.slice(0, 5).map((item) => `<li><span>${escapeHtml(exerciseName(item.exerciseId))}</span><span>${routineItemCountLabel(item)}</span></li>`).join('')}</ul>
           <button class="btn btn-primary btn-block" type="button" data-action="start-routine" data-id="${escapeHtml(routine.id)}">Empezar</button>
         </article>`).join('');
     }
     $('#workoutLogsCountLabel').textContent = `${state.logs.length} sesiones registradas`;
     $('#workoutLogsList').innerHTML = state.logs.length ? state.logs.map((log) => {
       const date = log.completed_at || log.finished_at || log.created_at;
-      return `<article class="routine-card"><div class="routine-card__top"><div><h4 class="routine-card__title">${escapeHtml(log.name || log.routine_name || 'Entrenamiento')}</h4><div class="routine-card__meta">${date ? new Date(date).toLocaleString('es-ES') : 'Sesión'} · ${Number(log.total_sets || log.sets_completed || 0)} series</div></div></div></article>`;
+      return `<article class="routine-card"><div class="routine-card__top"><div><h4 class="routine-card__title">${escapeHtml(log.name || log.routine_name || 'Entrenamiento')}</h4><div class="routine-card__meta">${date ? new Date(date).toLocaleString('es-ES') : 'Sesión'} · ${logCountLabel(log)}</div></div></div></article>`;
     }).join('') : `<div class="empty-state">Tus entrenamientos completados aparecerán aquí.</div>`;
   }
 
@@ -1684,17 +1777,21 @@
         name: routine.name,
         startedAt: new Date().toISOString(),
         durationSeconds: 0,
-        exercises: routine.exercises.map((item, index) => ({
-          exerciseId: item.exerciseId,
-          name: exerciseName(item.exerciseId),
-          sets: Array.from({ length: item.sets }, (_, setIndex) => ({
-            setNumber: setIndex + 1, weight: '', reps: item.reps || 10, completed: false
-          })),
-          restSec: item.restSec || 90,
-          note: '',
-          superserie: null,
-          order: index
-        }))
+        exercises: routine.exercises.map((item, index) => {
+          const exercise = state.exercises.find((entry) => entry.id === item.exerciseId);
+          const blockCount = workoutBlockCount(item, exercise);
+          return {
+            exerciseId: item.exerciseId,
+            name: exerciseName(item.exerciseId),
+            reps: item.reps || 10,
+            sets: Array.from({ length: blockCount }, (_, setIndex) =>
+              Object.assign(defaultSetForMode(exercise, item), { setNumber: setIndex + 1 })),
+            restSec: item.restSec || 90,
+            note: '',
+            superserie: null,
+            order: index
+          };
+        })
       };
     }
     state.workoutStartedAt = state.activeWorkout.startedAt;
@@ -1723,6 +1820,125 @@
     return [hours, minutes, secs].map((value) => String(value).padStart(2, '0')).join(':');
   }
 
+  function exerciseTrackingMode(exercise) {
+    return window.getExerciseTrackingMode ? window.getExerciseTrackingMode(exercise) : 'strength';
+  }
+
+  function isContinuousCardioExercise(exercise) {
+    const text = `${exercise && exercise.name || ''} ${exercise && exercise.cardioSubmode || ''}`.toLowerCase();
+    return /rodaje continuo|fondo continuo|recuperaci[oó]n activa|caminata r[aá]pida constante|ritmo constante|zona 2|cadencia|el[ií]ptica|caminata suave|tempo|caminata|inclinaci[oó]n/.test(text);
+  }
+
+  function isMetersCardioExercise(exercise) {
+    const text = `${exercise && exercise.name || ''} ${exercise && exercise.cardioSubmode || ''}`.toLowerCase();
+    return exerciseTrackingMode(exercise) === 'cardio_distance'
+      && /series|intervalos|cuesta|pista|metros/.test(text);
+  }
+
+  function isErgMetersExercise(exercise) {
+    const text = `${exercise && exercise.name || ''} ${exercise && exercise.equipment || ''}`.toLowerCase();
+    return /remo|skierg/.test(text);
+  }
+
+  function isWalkingTreadmillExercise(exercise) {
+    const text = `${exercise && exercise.name || ''} ${exercise && exercise.equipment || ''}`.toLowerCase();
+    return /cinta|inclinaci[oó]n|pendiente/.test(text);
+  }
+
+  function trackingFields(exercise) {
+    const mode = exerciseTrackingMode(exercise);
+    if (mode === 'bodyweight_reps') {
+      return [
+        { key: 'weight', label: '+KG', placeholder: '+kg', step: '0.5' },
+        { key: 'reps', label: 'REPS', placeholder: 'reps', step: '1' }
+      ];
+    }
+    if (mode === 'timed_hold') {
+      return [
+        { key: 'seconds', label: 'SEG', placeholder: 'seg', step: '1' },
+        { key: 'weight', label: '+KG', placeholder: '+kg', step: '0.5' }
+      ];
+    }
+    if (mode === 'cardio_distance') {
+      return [
+        { key: 'distance', label: isMetersCardioExercise(exercise) ? 'M' : 'KM', placeholder: isMetersCardioExercise(exercise) ? 'm' : 'km', step: '0.1' },
+        { key: 'durationMin', label: 'MIN', placeholder: 'min', step: '0.1' }
+      ];
+    }
+    if (mode === 'walking') {
+      const optional = isWalkingTreadmillExercise(exercise)
+        ? { key: 'incline', label: '% INCL.', placeholder: '%', step: '0.5' }
+        : { key: 'steps', label: 'PASOS', placeholder: 'pasos', step: '1' };
+      return [
+        { key: 'distance', label: 'KM', placeholder: 'km', step: '0.1' },
+        { key: 'durationMin', label: 'MIN', placeholder: 'min', step: '0.1' },
+        optional
+      ];
+    }
+    if (mode === 'swim') {
+      return [
+        { key: 'meters', label: 'M', placeholder: 'm', step: '1' },
+        { key: 'duration', label: 'TIEMPO', placeholder: 'MM:SS', step: '1' }
+      ];
+    }
+    if (mode === 'erg') {
+      return [
+        { key: 'durationMin', label: 'MIN', placeholder: 'min', step: '0.1' },
+        isErgMetersExercise(exercise)
+          ? { key: 'meters', label: 'M', placeholder: 'm', step: '1' }
+          : { key: 'calories', label: 'KCAL', placeholder: 'kcal', step: '1' }
+      ];
+    }
+    if (mode === 'combat') {
+      return [
+        { key: 'duration', label: 'MIN', placeholder: '3:00', step: '1' },
+        { key: 'rpe', label: 'RPE', placeholder: '1–10', step: '1' }
+      ];
+    }
+    return [
+      { key: 'weight', label: 'KG', placeholder: 'kg', step: '0.5' },
+      { key: 'reps', label: 'REPS', placeholder: 'reps', step: '1' }
+    ];
+  }
+
+  function trackingSubtitle(exercise, item) {
+    const mode = exerciseTrackingMode(exercise);
+    if (mode === 'bodyweight_reps') return `REPS · ${escapeHtml(item.reps || 10)}`;
+    if (mode === 'timed_hold') return 'ISOMÉTRICO · SEG';
+    if (mode === 'cardio_distance') return 'DISTANCIA · TIEMPO';
+    if (mode === 'walking') return 'CAMINATA · KM / MIN';
+    if (mode === 'swim') return 'METROS · TIEMPO';
+    if (mode === 'erg') return isErgMetersExercise(exercise) ? 'MIN · M' : 'MIN · KCAL';
+    if (mode === 'combat') return 'ASALTOS · 3:00';
+    return `RANGO REP · ${escapeHtml(item.reps || 10)}`;
+  }
+
+  function defaultSetForMode(exercise, item) {
+    const mode = exerciseTrackingMode(exercise);
+    if (mode === 'bodyweight_reps') return { setNumber: 1, weight: '', reps: item.reps || 10, completed: false };
+    if (mode === 'timed_hold') return { setNumber: 1, seconds: '', weight: '', completed: false };
+    if (mode === 'cardio_distance') return { setNumber: 1, distance: '', durationMin: '', completed: false };
+    if (mode === 'walking') {
+      return isWalkingTreadmillExercise(exercise)
+        ? { setNumber: 1, distance: '', durationMin: '', incline: '', completed: false }
+        : { setNumber: 1, distance: '', durationMin: '', steps: '', completed: false };
+    }
+    if (mode === 'swim') return { setNumber: 1, meters: '', duration: '', completed: false };
+    if (mode === 'erg') {
+      return isErgMetersExercise(exercise)
+        ? { setNumber: 1, durationMin: '', meters: '', completed: false }
+        : { setNumber: 1, durationMin: '', calories: '', completed: false };
+    }
+    if (mode === 'combat') return { setNumber: 1, duration: '3:00', rpe: '', completed: false };
+    return { setNumber: 1, weight: '', reps: item.reps || 10, completed: false };
+  }
+
+  function workoutBlockCount(item, exercise) {
+    if (Number(item.blocks) > 0) return Number(item.blocks);
+    if (isContinuousCardioExercise(exercise) && !item.blocks) return 1;
+    return Math.max(1, Number(item.sets) || 3);
+  }
+
   function renderActiveWorkout() {
     const workout = state.activeWorkout;
     if (!workout) return;
@@ -1733,10 +1949,13 @@
       const exercise = state.exercises.find((entry) => entry.id === item.exerciseId);
       const superLabel = item.superserie ? `A${item.superserieIndex || 1}` : '';
       const lastRecord = lastExerciseRecord(item.exerciseId);
+      const fields = trackingFields(exercise || { name: item.name });
+      const setLabel = exerciseTrackingMode(exercise || { name: item.name }) === 'combat' ? 'R' : '';
+      const header = fields.map((field) => `<span>${escapeHtml(field.label)}</span>`).join('');
       return `<article class="glass-card active-exercise-card" data-exercise-index="${exerciseIndex}">
         <div class="active-exercise-card__head">
           ${exerciseMediaHtml(exercise || { name: item.name, muscle: 'Full Body' }, 'exercise-media')}
-          <div><h3>${escapeHtml(item.name)} ${superLabel ? `<span class="badge badge-emerald">${superLabel}</span>` : ''}</h3><span class="section-subtitle">Rango rep · ${escapeHtml(item.reps || 10)} · Último registro: ${escapeHtml(lastRecord || '—')}</span></div>
+          <div><h3>${escapeHtml(item.name)} ${superLabel ? `<span class="badge badge-emerald">${superLabel}</span>` : ''}</h3><span class="section-subtitle">${trackingSubtitle(exercise || { name: item.name }, item)} · Último registro: ${escapeHtml(lastRecord || '—')}</span></div>
           <button class="icon-btn" type="button" data-workout-info="${exerciseIndex}" aria-label="Ver cómo se hace el ejercicio">(i)</button>
           <button class="icon-btn" type="button" data-workout-action="${exerciseIndex}" aria-label="Acciones del ejercicio">⋮</button>
         </div>
@@ -1744,14 +1963,22 @@
           <button class="filter-pill" type="button" data-rest-exercise="${exerciseIndex}">Descanso · ${formatDuration(item.restSec || 90)}</button>
           <button class="filter-pill" type="button" data-note-exercise="${exerciseIndex}">Nota · ${item.note ? 'Editada' : 'Añadir'}</button>
         </div>
-        <div class="active-sets">${item.sets.map((set, setIndex) => `<div class="active-set-row ${set.completed ? 'completed' : ''}">
-          <span>${setIndex + 1}</span>
-          <input class="input-field" type="number" step="0.5" data-workout-weight="${exerciseIndex}-${setIndex}" value="${escapeHtml(set.weight)}" placeholder="kg">
-          <input class="input-field" type="number" step="1" data-workout-reps="${exerciseIndex}-${setIndex}" value="${escapeHtml(set.reps)}" placeholder="reps">
-          <button class="set-check" type="button" data-workout-set="${exerciseIndex}-${setIndex}" aria-label="Marcar serie">${set.completed ? '✓' : ''}</button>
-        </div>`).join('')}</div>
+        <div class="active-set-columns" style="--field-count:${fields.length}"><span></span>${header}<span></span></div>
+        <div class="active-sets">${item.sets.map((set, setIndex) => {
+          const inputs = fields.map((field) => `<input class="input-field" type="${field.key === 'duration' ? 'text' : 'number'}" step="${escapeHtml(field.step)}" data-workout-field="${escapeHtml(field.key)}" data-workout-index="${exerciseIndex}-${setIndex}" value="${escapeHtml(set[field.key])}" placeholder="${escapeHtml(field.placeholder)}" ${field.key === 'duration' ? 'inputmode="numeric"' : ''}>`).join('');
+          const pace = exerciseTrackingMode(exercise || { name: item.name }) === 'cardio_distance'
+            ? `<span class="active-set-pace" data-pace-index="${exerciseIndex}-${setIndex}"></span>`
+            : '';
+          return `<div class="active-set-row ${set.completed ? 'completed' : ''}" style="--field-count:${fields.length}">
+            <span>${setLabel}${setIndex + 1}</span>
+            ${inputs}
+            <button class="set-check" type="button" data-workout-set="${exerciseIndex}-${setIndex}" aria-label="Marcar bloque">${set.completed ? '✓' : ''}</button>
+            ${pace}
+          </div>`;
+        }).join('')}</div>
       </article>`;
     }).join('');
+    updatePaceElements();
     updateWorkoutMetrics();
   }
 
@@ -1759,9 +1986,49 @@
     const log = state.logs.find((entry) => workoutSets(entry).some((set) =>
       (set.exercise_id || set.exerciseId) === exerciseId));
     if (!log) return null;
-    const set = workoutSets(log).find((entry) => (entry.exercise_id || entry.exerciseId) === exerciseId);
+    const sets = workoutSets(log).filter((entry) => (entry.exercise_id || entry.exerciseId) === exerciseId);
+    const set = sets[0];
     if (!set) return null;
-    return `${Number(set.weight_kg || set.kg) || 0} kg × ${Number(set.reps) || 0}`;
+    const exercise = state.exercises.find((entry) => entry.id === exerciseId);
+    const mode = exerciseTrackingMode(exercise || { name: set.exercise_name });
+    const weight = Number(set.weight_kg || set.kg) || 0;
+    const reps = Number(set.reps) || 0;
+    if (mode === 'bodyweight_reps') return `${weight > 0 ? `+${weight} kg × ` : ''}${reps} reps`;
+    if (mode === 'timed_hold') return `${Number(set.seconds) || 0} seg${weight > 0 ? ` · +${weight} kg` : ''}`;
+    if (mode === 'cardio_distance') {
+      const distance = Number(set.distance) || 0;
+      const duration = Number(set.duration_min || set.durationMin) || 0;
+      const unit = set.unit || (isMetersCardioExercise(exercise) ? 'm' : 'km');
+      return `${distance.toLocaleString('es-ES', { maximumFractionDigits: 1 })} ${unit} · ${duration} min`;
+    }
+    if (mode === 'walking') {
+      const distance = Number(set.distance) || 0;
+      const duration = Number(set.duration_min || set.durationMin) || 0;
+      const optional = set.incline ? `${set.incline}% incl.` : (set.steps ? `${set.steps} pasos` : '');
+      return `${distance.toLocaleString('es-ES', { maximumFractionDigits: 1 })} km · ${duration} min${optional ? ` · ${optional}` : ''}`;
+    }
+    if (mode === 'swim') return `${Number(set.meters) || 0} m · ${set.duration || '0:00'}`;
+    if (mode === 'erg') {
+      const duration = Number(set.duration_min || set.durationMin) || 0;
+      return isErgMetersExercise(exercise)
+        ? `${duration} min · ${Number(set.meters) || 0} m`
+        : `${duration} min · ${Number(set.calories) || 0} kcal`;
+    }
+    if (mode === 'combat') return `${sets.length}×${set.duration || '3:00'}${set.rpe ? ` · RPE ${set.rpe}` : ''}`;
+    return `${weight} kg × ${reps}`;
+  }
+
+  function updatePaceElements() {
+    if (!state.activeWorkout) return;
+    $$('[data-pace-index]').forEach((element) => {
+      const [exerciseIndex, setIndex] = element.dataset.paceIndex.split('-').map(Number);
+      const set = state.activeWorkout.exercises[exerciseIndex].sets[setIndex];
+      const distance = Number(set.distance) || 0;
+      const duration = Number(set.durationMin) || 0;
+      element.textContent = distance > 0 && duration > 0
+        ? `Ritmo ${Math.round((duration / distance) * 10) / 10} min/km`
+        : '';
+    });
   }
 
   function updateWorkoutMetrics() {
@@ -1769,9 +2036,79 @@
     if (!workout) return;
     const sets = workout.exercises.flatMap((exercise) => exercise.sets);
     const completed = sets.filter((set) => set.completed);
-    const volume = completed.reduce((total, set) => total + (Number(set.weight) || 0) * (Number(set.reps) || 0), 0);
-    $('#activeVolumeVal').textContent = `${Math.round(volume * 10) / 10} kg`;
+    const completedByExercise = workout.exercises.map((item) => ({
+      exercise: state.exercises.find((entry) => entry.id === item.exerciseId),
+      completed: item.sets.filter((set) => set.completed)
+    }));
+    const hasStrength = completedByExercise.some(({ exercise, completed: exerciseSets }) =>
+      exerciseTrackingMode(exercise || {}) === 'strength' && exerciseSets.length);
+    const hasWeightedBodyweight = completedByExercise.some(({ exercise, completed: exerciseSets }) =>
+      exerciseTrackingMode(exercise || {}) === 'bodyweight_reps'
+      && exerciseSets.some((set) => Number(set.weight) > 0));
+    const hasLoad = hasStrength || hasWeightedBodyweight;
+    const allCombat = workout.exercises.length > 0 && workout.exercises.every((item) =>
+      exerciseTrackingMode(state.exercises.find((entry) => entry.id === item.exerciseId) || {}) === 'combat');
+    const allCardio = workout.exercises.length > 0 && workout.exercises.every((item) =>
+      ['cardio_distance', 'walking', 'swim', 'erg'].includes(
+        exerciseTrackingMode(state.exercises.find((entry) => entry.id === item.exerciseId) || {})));
+    const allBodyweight = workout.exercises.length > 0 && workout.exercises.every((item) =>
+      exerciseTrackingMode(state.exercises.find((entry) => entry.id === item.exerciseId) || {}) === 'bodyweight_reps');
+    const allTimedHold = workout.exercises.length > 0 && workout.exercises.every((item) =>
+      exerciseTrackingMode(state.exercises.find((entry) => entry.id === item.exerciseId) || {}) === 'timed_hold');
+
+    if (hasLoad) {
+      const volume = completedByExercise.reduce((total, { exercise, completed: exerciseSets }) => {
+        const mode = exerciseTrackingMode(exercise || {});
+        if (mode !== 'strength' && mode !== 'bodyweight_reps') return total;
+        return total + exerciseSets.reduce((sum, set) =>
+          sum + (Number(set.weight) || 0) * (Number(set.reps) || 0), 0);
+      }, 0);
+      $('#activeVolumeLabel').textContent = 'Volumen';
+      $('#activeVolumeVal').textContent = `${Math.round(volume * 10) / 10} kg`;
+      $('#activeSetsLabel').textContent = 'Series';
+    } else if (allCombat) {
+      $('#activeVolumeLabel').textContent = 'Asaltos';
+      $('#activeVolumeVal').textContent = `${completedByExercise.reduce((sum, entry) => sum + entry.completed.length, 0)}`;
+      $('#activeSetsLabel').textContent = 'Series';
+    } else if (allCardio) {
+      const distances = completedByExercise.flatMap(({ exercise, completed: exerciseSets }) => {
+        const mode = exerciseTrackingMode(exercise || {});
+        if (mode === 'walking') return exerciseSets.map((set) => ({ km: Number(set.distance) || 0 }));
+        if (mode === 'cardio_distance') {
+          return exerciseSets.map((set) => isMetersCardioExercise(exercise)
+            ? { m: Number(set.distance) || 0 }
+            : { km: Number(set.distance) || 0 });
+        }
+        if (mode === 'swim') return exerciseSets.map((set) => ({ m: Number(set.meters) || 0 }));
+        if (mode === 'erg') return exerciseSets.map((set) => ({ m: Number(set.meters) || 0 }));
+        return [];
+      });
+      const meters = distances.reduce((sum, entry) => sum + (entry.m || 0), 0);
+      const kilometers = distances.reduce((sum, entry) => sum + (entry.km || 0), 0);
+      $('#activeVolumeLabel').textContent = 'Distancia';
+      $('#activeVolumeVal').textContent = meters > 0
+        ? `${meters.toLocaleString('es-ES', { maximumFractionDigits: 0 })} m`
+        : `${Math.round(kilometers * 10) / 10} km`;
+      $('#activeSetsLabel').textContent = 'Bloques';
+    } else if (allBodyweight) {
+      const reps = completedByExercise.reduce((sum, entry) =>
+        sum + entry.completed.reduce((setSum, set) => setSum + (Number(set.reps) || 0), 0), 0);
+      $('#activeVolumeLabel').textContent = 'Reps';
+      $('#activeVolumeVal').textContent = `${reps}`;
+      $('#activeSetsLabel').textContent = 'Series';
+    } else if (allTimedHold) {
+      const seconds = completedByExercise.reduce((sum, entry) =>
+        sum + entry.completed.reduce((setSum, set) => setSum + (Number(set.seconds) || 0), 0), 0);
+      $('#activeVolumeLabel').textContent = 'Tiempo';
+      $('#activeVolumeVal').textContent = `${seconds} seg`;
+      $('#activeSetsLabel').textContent = 'Bloques';
+    } else {
+      $('#activeVolumeLabel').textContent = 'Volumen';
+      $('#activeVolumeVal').textContent = '0 kg';
+      $('#activeSetsLabel').textContent = 'Series';
+    }
     $('#activeSetsVal').textContent = `${completed.length} / ${sets.length}`;
+    updatePaceElements();
   }
 
   function openWorkoutActionSheet(exerciseIndex) {
@@ -1857,6 +2194,9 @@
             if (!replacement) return;
             state.activeWorkout.exercises[exerciseIndex].exerciseId = replacement.id;
             state.activeWorkout.exercises[exerciseIndex].name = replacement.name;
+            state.activeWorkout.exercises[exerciseIndex].sets =
+              state.activeWorkout.exercises[exerciseIndex].sets.map((set, setIndex) =>
+                Object.assign(defaultSetForMode(replacement, { reps: 10 }), { setNumber: setIndex + 1 }));
             recordRecentExercise(replacement.id);
             closeModal();
             saveDraftSession();
@@ -1877,7 +2217,8 @@
         state.activeWorkout.exercises.push({
           exerciseId: exercise.id,
           name: exercise.name,
-          sets: [{ setNumber: 1, weight: '', reps: 10, completed: false }],
+          reps: 10,
+          sets: [Object.assign(defaultSetForMode(exercise, { reps: 10 }), { setNumber: 1 })],
           restSec: 90,
           note: '',
           superserie: null,
@@ -1896,18 +2237,45 @@
     const sets = [];
     let totalVolume = 0;
     state.activeWorkout.exercises.forEach((exercise) => {
+      const exerciseDefinition = state.exercises.find((entry) => entry.id === exercise.exerciseId);
+      const mode = exerciseTrackingMode(exerciseDefinition || { name: exercise.name });
       exercise.sets.forEach((set, setIndex) => {
         if (!set.completed) return;
-        const weight = Number(set.weight) || 0;
-        const reps = Number(set.reps) || 0;
-        sets.push({
+        const entry = {
           exercise_id: exercise.exerciseId,
           exercise_name: exercise.name,
           set_number: setIndex + 1,
-          weight_kg: weight,
-          reps
-        });
-        totalVolume += weight * reps;
+          tracking_mode: mode
+        };
+        if (mode === 'strength' || mode === 'bodyweight_reps') {
+          entry.weight_kg = Number(set.weight) || 0;
+          entry.reps = Number(set.reps) || 0;
+          if (mode === 'strength') totalVolume += entry.weight_kg * entry.reps;
+          else if (entry.weight_kg > 0) totalVolume += entry.weight_kg * entry.reps;
+        } else if (mode === 'timed_hold') {
+          entry.seconds = Number(set.seconds) || 0;
+          entry.weight_kg = Number(set.weight) || 0;
+        } else if (mode === 'cardio_distance') {
+          entry.distance = Number(set.distance) || 0;
+          entry.duration_min = Number(set.durationMin) || 0;
+          entry.unit = isMetersCardioExercise(exerciseDefinition) ? 'm' : 'km';
+        } else if (mode === 'walking') {
+          entry.distance = Number(set.distance) || 0;
+          entry.duration_min = Number(set.durationMin) || 0;
+          entry.incline = Number(set.incline) || 0;
+          entry.steps = Number(set.steps) || 0;
+        } else if (mode === 'swim') {
+          entry.meters = Number(set.meters) || 0;
+          entry.duration = set.duration || '';
+        } else if (mode === 'erg') {
+          entry.duration_min = Number(set.durationMin) || 0;
+          if (isErgMetersExercise(exerciseDefinition)) entry.meters = Number(set.meters) || 0;
+          else entry.calories = Number(set.calories) || 0;
+        } else if (mode === 'combat') {
+          entry.duration = set.duration || '3:00';
+          entry.rpe = Number(set.rpe) || 0;
+        }
+        sets.push(entry);
       });
     });
     if (!sets.length) {
@@ -2180,16 +2548,11 @@
     });
     $('#activeExercisesContainer').addEventListener('input', (event) => {
       if (!state.activeWorkout) return;
-      const weight = event.target.dataset.workoutWeight;
-      const reps = event.target.dataset.workoutReps;
-      if (weight) {
-        const [exerciseIndex, setIndex] = weight.split('-').map(Number);
-        state.activeWorkout.exercises[exerciseIndex].sets[setIndex].weight = event.target.value;
-      }
-      if (reps) {
-        const [exerciseIndex, setIndex] = reps.split('-').map(Number);
-        state.activeWorkout.exercises[exerciseIndex].sets[setIndex].reps = event.target.value;
-      }
+      const field = event.target.dataset.workoutField;
+      const index = event.target.dataset.workoutIndex;
+      if (!field || !index) return;
+      const [exerciseIndex, setIndex] = index.split('-').map(Number);
+      state.activeWorkout.exercises[exerciseIndex].sets[setIndex][field] = event.target.value;
       saveDraftSession();
       updateWorkoutMetrics();
     });

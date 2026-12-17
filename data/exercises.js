@@ -182,6 +182,30 @@ window.KRONOS_DEFAULTS = (function () {
     return null;
   }
 
+  function getExerciseTrackingMode(exercise) {
+    if (!exercise) return 'strength';
+    const explicit = String(exercise.trackingMode || '').trim();
+    if (explicit) return explicit;
+
+    const name = String(exercise.name || '').toLowerCase();
+    const discipline = String(exercise.discipline || '').toLowerCase();
+    const cardioMode = String(exercise.cardioMode || '').toLowerCase();
+    const equipment = String(exercise.equipment || '').toLowerCase();
+
+    if (/plancha|hollow|hold|isometr|colgado/.test(name)) return 'timed_hold';
+    if (/dominada|pull-up|flexion|push-up|fondos|dip|rueda abdominal|ab wheel/.test(name)) return 'bodyweight_reps';
+    if (/nataci[oó]n|crol|espalda|braza/.test(name) || cardioMode === 'natación') return 'swim';
+    if (/remo|skierg|air bike|assault bike|el[ií]ptica|bici de aire|est[aá]tica/.test(name) || /remo|skierg|air bike|assault bike|el[ií]ptica/.test(cardioMode)) return 'erg';
+    if (/caminata|caminar|walking|power walking|fartlek/.test(name) || cardioMode === 'caminar') return 'walking';
+    if (/rodaje|running|carrera|correr|ciclismo|ciclo|bici|bike|tempo|cuesta|series|intervalos/.test(name) || cardioMode === 'running' || cardioMode === 'ciclismo') return 'cardio_distance';
+    if (/saco|sombra|comba|clinches|agilidad|pateo|sprawl|circuito|asalto/.test(name) || discipline.includes('combate')) return 'combat';
+    if (discipline.includes('cardio')) return 'cardio_distance';
+    if (/peso corporal|bodyweight|calistenia/.test(equipment)) return 'bodyweight_reps';
+    return 'strength';
+  }
+
+  window.getExerciseTrackingMode = getExerciseTrackingMode;
+
   function ex(id, name, muscle, equipment, discipline, spaces, anim, steps, cardioMode) {
     const muscleMap = inferMuscleMap(muscle, name, discipline, cardioMode);
     return {
@@ -190,6 +214,7 @@ window.KRONOS_DEFAULTS = (function () {
       secondaryMuscles: muscleMap.secondaryMuscles,
       cardioMode: cardioMode || null,
       cardioSubmode: cardioMode ? inferCardioSubmode(cardioMode, name) : null,
+      trackingMode: getExerciseTrackingMode({ name, discipline, equipment, cardioMode }),
       mediaSlug: VERIFIED_MEDIA_SLUGS[id] || null,
       custom: false
     };
