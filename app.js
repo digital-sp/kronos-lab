@@ -34,6 +34,13 @@
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
+  function metricIconSvg(kind) {
+    if (kind === 'trophy') {
+      return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H3v2a4 4 0 0 0 4 4M17 6h4v2a4 4 0 0 1-4 4"/></svg>';
+    }
+    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.8 14.2h6.7L11 22l8.2-12.2h-6.7L13 2Z"/></svg>';
+  }
+
   const mediaProvider = DEFAULTS && DEFAULTS.EXERCISE_MEDIA_PROVIDER;
 
   function exerciseMedia(exercise, frame) {
@@ -439,9 +446,9 @@
       streak++;
       cursor.setDate(cursor.getDate() - 1);
     }
-    $('#homeStreakBadge').textContent = `🔥 ${streak} ${streak === 1 ? 'día' : 'días'} de racha`;
+    $('#homeStreakBadge').innerHTML = `${metricIconSvg('streak')}<span>${streak} ${streak === 1 ? 'día' : 'días'} de racha</span>`;
     const latestPr = findLatestPr();
-    $('#homeLatestPrBadge').textContent = latestPr ? `🏆 PR · ${latestPr.exercise}` : '🏆 Sin PR todavía';
+    $('#homeLatestPrBadge').innerHTML = `${metricIconSvg('trophy')}<span>${latestPr ? `PR · ${escapeHtml(latestPr.exercise)}` : 'Sin PR todavía'}</span>`;
     $('#coachPulseName').textContent = profile.coach_name || 'Coach Vega';
     const mood = localStorage.getItem(`kronos_mood_${state.user.id}_${new Date().toDateString()}`) || 'normal';
     setCoachMood(mood, false);
@@ -589,6 +596,10 @@
     card.classList.add(copy[2]);
     $('#coachPulseGreeting').textContent = copy[0];
     $('#coachPulseMessage').textContent = copy[1];
+    const status = $('#coachPulseStatus');
+    if (status) {
+      status.textContent = mood === 'high' ? 'A tope' : mood === 'low' ? 'Fatigado' : 'Normal';
+    }
     $$('#coachMoodRow [data-mood]').forEach((button) => button.classList.toggle('active', button.dataset.mood === mood));
     if (persist) localStorage.setItem(`kronos_mood_${state.user.id}_${new Date().toDateString()}`, mood);
   }

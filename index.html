@@ -50,7 +50,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=11">
+  <link rel="stylesheet" href="./styles.css?v=12">
 </head>
 <body>
   <div class="bg-fx" aria-hidden="true">
@@ -279,24 +279,27 @@
         <!-- Coach Interactivo ("Pulso del día") -->
         <div id="coachPulseCard" class="glass-card coach-pulse-card pulse-glow-normal">
           <div class="coach-pulse__head">
-            <div class="coach-avatar" aria-hidden="true">⚡</div>
+            <div class="coach-avatar" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.8 14.2h6.7L11 22l8.2-12.2h-6.7L13 2Z"/></svg>
+            </div>
             <div class="coach-pulse__title-wrap">
-              <span class="eyebrow accent-cyan"><span id="coachPulseName">Coach Vega</span> · Pulso del día</span>
+              <span class="eyebrow accent-cyan"><span id="coachPulseName">Coach Kronos</span> · Pulso del día</span>
               <h3 id="coachPulseGreeting" class="coach-pulse__greeting">Analizando tu estado de hoy...</h3>
             </div>
+            <span id="coachPulseStatus" class="coach-pulse__status">Normal</span>
           </div>
           <p id="coachPulseMessage" class="coach-pulse__message">Elige cómo te sientes hoy para ajustar tu enfoque al instante.</p>
           <div id="coachMoodRow" class="mood-selector" role="group" aria-label="¿Cómo te sientes hoy?">
             <button type="button" class="mood-btn" data-mood="high">
-              <span>🔥</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.8 14.2h6.7L11 22l8.2-12.2h-6.7L13 2Z"/></svg>
               <span>A tope</span>
             </button>
             <button type="button" class="mood-btn active" data-mood="normal">
-              <span>⚡</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h3l2.2-5 4.1 10 2.2-5H21"/></svg>
               <span>Normal</span>
             </button>
             <button type="button" class="mood-btn" data-mood="low">
-              <span>🛡️</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
               <span>Fatigado</span>
             </button>
           </div>
@@ -550,6 +553,6 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <script src="./data/exercises.js?v=8"></script>
-  <script src="./app.js?v=14"></script>
+  <script src="./app.js?v=15"></script>
 </body>
 </html>

@@ -2842,11 +2842,29 @@ strong,
   font-variant-numeric: tabular-nums;
 }
 
-.bg-mesh,
-.bg-grid,
+html {
+  background-color: #04060a;
+}
+
+body {
+  background: transparent !important;
+}
+
+.bg-mesh {
+  opacity: 1;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(16, 185, 129, 0.16) 0%, transparent 42%),
+    radial-gradient(circle at 84% 28%, rgba(6, 182, 212, 0.13) 0%, transparent 45%),
+    radial-gradient(circle at 50% 85%, rgba(59, 130, 246, 0.09) 0%, transparent 48%);
+  animation: meshDrift 18s ease-in-out infinite alternate;
+}
+
+.bg-grid {
+  opacity: 1;
+}
+
 .bg-canvas {
-  opacity: 0 !important;
-  animation: none !important;
+  opacity: 0.78;
 }
 
 .top-bar {
@@ -2923,10 +2941,120 @@ strong,
   border-color: var(--border) !important;
 }
 
+.coach-pulse-card {
+  position: relative;
+  overflow: hidden;
+  padding: 12px;
+  gap: 7px;
+}
+
+.coach-pulse-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 12px;
+  right: 12px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--pulse-accent, #19c2a6);
+  opacity: 0.78;
+}
+
+.coach-pulse-card.pulse-glow-high {
+  --pulse-accent: #f59e0b;
+}
+
+.coach-pulse-card.pulse-glow-normal {
+  --pulse-accent: #19c2a6;
+}
+
+.coach-pulse-card.pulse-glow-low {
+  --pulse-accent: #7896b3;
+}
+
 .coach-avatar {
-  background: var(--emerald);
+  width: 32px;
+  height: 32px;
+  background: rgba(25, 194, 166, 0.12);
+  border: 1px solid rgba(25, 194, 166, 0.22);
+  color: var(--emerald);
   box-shadow: none;
-  border-radius: 11px;
+  border-radius: 9px;
+}
+
+.coach-pulse__head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.coach-pulse__title-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.coach-pulse__status {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.coach-pulse__greeting {
+  margin: 1px 0 0;
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.coach-pulse__message {
+  margin: 0;
+  line-height: 1.35;
+}
+
+.mood-selector {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.28);
+  border-radius: 12px;
+  padding: 4px;
+}
+
+.mood-btn {
+  height: 42px;
+  border-radius: 9px;
+  flex-direction: row;
+  gap: 5px;
+  font-size: 11px;
+  background: transparent;
+  border-color: transparent;
+}
+
+.mood-btn.active[data-mood="high"] {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.42);
+  color: #f5b84b;
+  transform: none;
+}
+
+.mood-btn.active[data-mood="normal"] {
+  background: rgba(25, 194, 166, 0.14);
+  border-color: rgba(25, 194, 166, 0.42);
+  color: #19c2a6;
+  transform: none;
+}
+
+.mood-btn.active[data-mood="low"] {
+  background: rgba(120, 150, 179, 0.14);
+  border-color: rgba(120, 150, 179, 0.42);
+  color: #91a9c1;
+  transform: none;
 }
 
 .kpi-pill,
@@ -3010,6 +3138,13 @@ strong,
 
 .nav-item.active {
   color: var(--emerald);
+}
+
+#viewInicio,
+#viewEntrenos,
+#viewDieta,
+#viewPerfil {
+  padding-bottom: calc(104px + env(safe-area-inset-bottom));
 }
 
 .mini-calendar-card {
