@@ -8,8 +8,81 @@ window.KRONOS_DEFAULTS = (function () {
     park: 'Parque / Libre'
   };
 
+  const VERIFIED_MEDIA_SLUGS = {
+    'ex-press-banca': 'bench-press',
+    'ex-press-inclinado-manc': 'incline-dumbbell-press',
+    'ex-peck-deck': 'pec-deck',
+    'ex-press-pecho-maq': 'machine-chest-press',
+    'ex-cruce-poleas': 'cable-fly',
+    'ex-jalon-pecho': 'lat-pulldown',
+    'ex-remo-barra': 'barbell-row',
+    'ex-remo-gironda': 'seated-row',
+    'ex-dominadas': 'pull-up',
+    'ex-remo-mancuerna': 'one-arm-dumbbell-row',
+    'ex-sentadilla-barra': 'squat',
+    'ex-prensa-piernas': 'leg-press',
+    'ex-peso-muerto-rumano': 'romanian-deadlift',
+    'ex-ext-cuadriceps': 'leg-extension',
+    'ex-curl-femoral': 'lying-leg-curl',
+    'ex-zancadas': 'walking-lunge',
+    'ex-hip-thrust': 'hip-thrust',
+    'ex-gemelos-pie': 'standing-calf-raise',
+    'ex-press-hombro-manc': 'seated-dumbbell-press',
+    'ex-elev-laterales-manc': 'lateral-raise',
+    'ex-elev-laterales-polea': 'cable-lateral-raise',
+    'ex-pajaros-maquina': 'reverse-pec-deck',
+    'ex-face-pull': 'face-pull',
+    'ex-crunch-polea': 'cable-crunch',
+    'ex-plancha': 'plank',
+    'ex-pushup-explosiva': 'explosive-push-up',
+    'ex-sentadilla-salto': 'jump-squat',
+    'ex-flexiones-pica': 'pike-push-up',
+    'ex-caminata-inclinada': 'treadmill-incline-walk'
+  };
+
+  const EXERCISE_MEDIA_PROVIDER = {
+    mode: 'workout-guide',
+    cdnBase: 'https://cdn.jsdelivr.net/npm/@bryllim/workout-guide@1.0.0/assets',
+    getSlug(exercise) {
+      return exercise && exercise.mediaSlug ? exercise.mediaSlug : null;
+    },
+    getFrameUrl(exercise, frame) {
+      const slug = this.getSlug(exercise);
+      if (!slug) return null;
+      return `${this.cdnBase}/${slug}/frame-${frame || 1}.png`;
+    },
+    getFallbackUrl(exercise) {
+      const muscle = exercise && exercise.muscle ? exercise.muscle : 'Full Body';
+      const discipline = exercise && exercise.discipline ? exercise.discipline : 'Fuerza';
+      const accent = /Combate|Cardio/.test(discipline) ? '#06b6d4' : '#10b981';
+      const label = String(muscle).slice(0, 18);
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" rx="256" fill="#fff"/><circle cx="256" cy="150" r="48" fill="${accent}"/><path d="M256 205c-56 0-100 44-100 100v78h42v-78c0-32 26-58 58-58s58 26 58 58v78h42v-78c0-56-44-100-100-100Z" fill="#111827"/><path d="M196 383h120" stroke="${accent}" stroke-width="22" stroke-linecap="round"/><text x="256" y="458" text-anchor="middle" font-family="Arial,sans-serif" font-size="24" font-weight="700" fill="#334155">${label}</text></svg>`;
+      return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+    },
+    getMedia(exercise, frame) {
+      return {
+        url: this.getFrameUrl(exercise, frame) || this.getFallbackUrl(exercise),
+        fallbackUrl: this.getFallbackUrl(exercise),
+        hasExactSlug: Boolean(this.getSlug(exercise))
+      };
+    },
+    getRepDbLocal(exercise) {
+      return {
+        json: './assets/repdb/exercises.json',
+        initialPose: exercise && exercise.repdbId ? `./assets/repdb/${exercise.repdbId}/pose-start.webp` : null,
+        finalPose: exercise && exercise.repdbId ? `./assets/repdb/${exercise.repdbId}/pose-end.webp` : null,
+        muscleDiagram: exercise && exercise.repdbId ? `./assets/repdb/${exercise.repdbId}/muscles.webp` : null,
+        safetyLabels: exercise && exercise.safetyLabels ? exercise.safetyLabels : []
+      };
+    }
+  };
+
   function ex(id, name, muscle, equipment, discipline, spaces, anim, steps) {
-    return { id, name, muscle, equipment, discipline, spaces, anim, steps, custom: false };
+    return {
+      id, name, muscle, equipment, discipline, spaces, anim, steps,
+      mediaSlug: VERIFIED_MEDIA_SLUGS[id] || null,
+      custom: false
+    };
   }
 
   const INITIAL_EXERCISES = [
@@ -472,6 +545,7 @@ window.KRONOS_DEFAULTS = (function () {
     DISCIPLINES,
     SPACES,
     INITIAL_EXERCISES,
-    INITIAL_ROUTINES
+    INITIAL_ROUTINES,
+    EXERCISE_MEDIA_PROVIDER
   };
 })();

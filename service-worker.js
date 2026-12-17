@@ -1,11 +1,11 @@
-const CACHE_NAME = 'kronos-lab-cache-v5';
+const CACHE_NAME = 'kronos-lab-cache-v6';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './styles.css?v=5',
-  './supabase-config.js?v=5',
-  './app.js?v=5',
-  './data/exercises.js?v=5',
+  './styles.css?v=7',
+  './supabase-config.js?v=6',
+  './app.js?v=10',
+  './data/exercises.js?v=6',
   './manifest.json',
   './kronos-lab-preview.png',
   './icons/icon.svg',
@@ -45,8 +45,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Bypass cache for external CDN scripts (allow fresh load or browser cache)
+  // CDN exercise artwork: stale-while-revalidate with an offline fallback.
   if (requestUrl.origin !== self.location.origin) {
+    if (requestUrl.hostname === 'cdn.jsdelivr.net' &&
+      requestUrl.pathname.includes('@bryllim/workout-guide') &&
+      requestUrl.pathname.includes('/assets/')) {
+      event.respondWith(
+        caches.match(event.request).then((cachedResponse) => {
+          const networkResponse = fetch(event.request).then((response) => {
+            if (response && response.status === 200) {
+              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, response.clone()));
+            }
+            return response;
+          }).catch(() => null);
+          return cachedResponse || networkResponse;
+        })
+      );
+      return;
+    }
     event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
     return;
   }

@@ -50,7 +50,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=6">
+  <link rel="stylesheet" href="./styles.css?v=7">
 </head>
 <body>
   <div class="bg-fx" aria-hidden="true">
@@ -242,7 +242,7 @@
         </div>
       </div>
       <div id="headerActions" class="top-bar__actions">
-        <span id="activeProfileBadge" class="profile-pill" title="Perfil activo">Atleta</span>
+        <button id="activeProfileBadge" class="profile-pill" type="button" title="Abrir perfil">Atleta</button>
         <button id="installPwaBtn" class="btn-chip hidden" type="button" aria-label="Instalar aplicación">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span>Instalar</span>
@@ -253,7 +253,7 @@
     <!-- Main Scrollable Content -->
     <main id="mainContent" class="main-content">
       <!-- TAB 1: INICIO (PORTADA DINÁMICA) -->
-      <section id="tab-home" class="tab-view active" aria-labelledby="headerTitle">
+      <section id="viewInicio" class="tab-view active" aria-labelledby="headerTitle">
         <!-- Rendimiento escueto semanal -->
         <div class="bento-hero glass-card">
           <div class="bento-hero__ring">
@@ -310,10 +310,18 @@
           </div>
         </div>
         <div id="homeRoutinesSection" class="card-stack"></div>
+
+        <div class="section-header">
+          <div>
+            <h3 class="section-title">Entrenos completados</h3>
+            <span class="section-subtitle">Resumen compacto de tus últimas sesiones</span>
+          </div>
+        </div>
+        <div id="homeCompletedSessions" class="card-stack"></div>
       </section>
 
       <!-- TAB 2: ENTRENOS (RUTINAS + HISTORIAL + CREADOR PRO) -->
-      <section id="tab-workouts" class="tab-view" hidden>
+      <section id="viewEntrenos" class="tab-view" hidden>
         <div class="section-header" style="margin-top:0">
           <div>
             <h2 class="section-title">Mis Rutinas</h2>
@@ -323,6 +331,7 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             <span>Nueva rutina</span>
           </button>
+          <button id="startLiveWorkoutBtn" class="btn btn-secondary btn-sm" type="button">Entreno en vivo</button>
         </div>
 
         <div id="routinesList" class="card-stack"></div>
@@ -337,7 +346,7 @@
       </section>
 
       <!-- TAB 3: DIETA (ESTRUCTURA BASE FASE 2) -->
-      <section id="tab-nutrition" class="tab-view" hidden>
+      <section id="viewDieta" class="tab-view" hidden>
         <div class="glass-card nutrition-hero">
           <div class="nutrition-hero__top">
             <div>
@@ -357,84 +366,8 @@
         </div>
       </section>
 
-      <!-- TAB 3: HISTORIAL -->
-      <section id="tab-history" class="tab-view" hidden>
-        <div class="stats-grid" id="historySummaryGrid"></div>
-
-        <!-- Calendar Card -->
-        <div class="glass-card calendar-card">
-          <div class="calendar-header">
-            <button id="calPrevBtn" class="icon-btn" type="button" aria-label="Mes anterior">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-            </button>
-            <div class="calendar-header__center">
-              <h3 id="calendarMonthLabel" class="calendar-month">Diciembre 2026</h3>
-              <span id="calendarMonthStats" class="calendar-stats">0 entrenamientos este mes</span>
-            </div>
-            <button id="calNextBtn" class="icon-btn" type="button" aria-label="Mes siguiente">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-            </button>
-          </div>
-          <div class="calendar-weekdays" aria-hidden="true">
-            <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
-          </div>
-          <div id="calendarGrid" class="calendar-grid"></div>
-          <div id="calendarFilterBar" class="calendar-filter-bar hidden">
-            <span id="calendarFilterText"></span>
-            <button id="clearDateFilterBtn" class="btn-link" type="button">Ver todos</button>
-          </div>
-        </div>
-
-        <!-- Exercise Weight Progression Card -->
-        <div class="glass-card chart-card">
-          <div class="chart-card__header">
-            <div>
-              <h3 class="section-title">Evolución por ejercicio</h3>
-              <p class="section-subtitle">Peso máximo y 1RM estimado</p>
-            </div>
-          </div>
-          <div class="select-wrap">
-            <select id="progressExerciseSelect" class="input-field select-field" aria-label="Seleccionar ejercicio"></select>
-          </div>
-          <div id="progressStatsRow" class="mini-stats-row"></div>
-          <div id="progressChartContainer" class="chart-container"></div>
-        </div>
-
-        <div class="section-header">
-          <div>
-            <h3 class="section-title">Sesiones registradas</h3>
-            <span id="historyCountLabel" class="section-subtitle">0 entrenamientos</span>
-          </div>
-        </div>
-        <div id="historyList" class="card-stack"></div>
-      </section>
-
-      <!-- TAB 4: EJERCICIOS -->
-      <section id="tab-exercises" class="tab-view" hidden>
-        <div class="exercises-toolbar">
-          <div class="search-box">
-            <svg class="search-box__icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input id="exerciseSearchInput" type="search" class="search-box__input" placeholder="Buscar ejercicio, equipo o disciplina..." autocomplete="off">
-            <button id="clearExerciseSearchBtn" class="search-box__clear hidden" type="button" aria-label="Limpiar búsqueda">×</button>
-          </div>
-          <button id="createExerciseBtn" class="btn btn-primary btn-sm" type="button">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            <span>Crear</span>
-          </button>
-        </div>
-
-        <div id="disciplineFilterPills" class="pills-scroll" role="tablist" aria-label="Filtrar por disciplina"></div>
-        <div id="muscleFilterPills" class="pills-scroll" role="tablist" aria-label="Filtrar por grupo muscular"></div>
-
-        <div class="section-header compact">
-          <span id="exercisesCountLabel" class="section-subtitle">0 ejercicios</span>
-        </div>
-
-        <div id="exercisesList" class="card-stack"></div>
-      </section>
-
-      <!-- TAB 5: PERFIL / MULTI-PERFIL / BACKUP -->
-      <section id="tab-profile" class="tab-view" hidden>
+      <!-- TAB 4: PERFIL / PRIVACIDAD -->
+      <section id="viewPerfil" class="tab-view" hidden>
         <div class="glass-card profile-hero">
           <div id="profileAvatar" class="profile-avatar" aria-hidden="true">KL</div>
           <div class="profile-hero__info" style="flex:1;min-width:0">
@@ -526,24 +459,20 @@
       </button>
     </div>
 
-    <!-- Bottom Floating Dock Navigation (5 tabs + sliding indicator) -->
+    <!-- Bottom Floating Dock Navigation (4 tabs + sliding indicator) -->
     <nav class="bottom-nav" aria-label="Navegación principal">
       <div id="navSlider" class="nav-slider" aria-hidden="true"></div>
-      <button class="nav-item active" data-tab="train" type="button">
+      <button class="nav-item active" data-tab="home" type="button">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11"/><path d="M21 21l-1-1"/><path d="M3 3l1 1"/><path d="M18 22l4-4"/><path d="M2 6l4-4"/><path d="M3 10l7-7"/><path d="M14 21l7-7"/></svg>
-        <span>Entrenar</span>
+        <span>Inicio</span>
       </button>
       <button class="nav-item" data-tab="nutrition" type="button">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/><path d="M10 2c1 .5 2 2 2 5"/></svg>
         <span>Dieta</span>
       </button>
-      <button class="nav-item" data-tab="history" type="button">
+      <button class="nav-item" data-tab="workouts" type="button">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-        <span>Historial</span>
-      </button>
-      <button class="nav-item" data-tab="exercises" type="button">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-        <span>Ejercicios</span>
+        <span>Entrenos</span>
       </button>
       <button class="nav-item" data-tab="profile" type="button">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -575,6 +504,17 @@
             <strong id="activeDurationVal" class="live-metric__value accent-cyan">00:00:00</strong>
             <button id="togglePauseWorkoutBtn" class="mini-pause-btn" type="button" aria-label="Pausar o reanudar cronómetro">⏸</button>
           </div>
+        </div>
+        <div id="activeMuscleMap" class="active-muscle-map" aria-label="Músculos trabajados">
+          <svg viewBox="0 0 180 90" role="img" aria-label="Silhouette frontal y trasera">
+            <g class="muscle-silhouette" data-muscle="Pecho"><circle cx="46" cy="24" r="11"/><path d="M33 39h26v24H33z"/></g>
+            <g class="muscle-silhouette" data-muscle="Espalda"><circle cx="134" cy="24" r="11"/><path d="M121 39h26v24h-26z"/></g>
+            <g class="muscle-silhouette" data-muscle="Pierna"><path d="M35 62h9v25h-9zm14 0h9v25h-9zm86 0h9v25h-9zm14 0h9v25h-9z"/></g>
+            <g class="muscle-silhouette" data-muscle="Core"><path d="M40 48h12v17H40zm88 0h12v17h-12z"/></g>
+            <g class="muscle-silhouette" data-muscle="Hombro"><circle cx="27" cy="42" r="8"/><circle cx="153" cy="42" r="8"/></g>
+            <g class="muscle-silhouette" data-muscle="Bíceps"><path d="M21 50h8v20h-8zm150 0h8v20h-8z"/></g>
+            <g class="muscle-silhouette" data-muscle="Tríceps"><path d="M29 50h8v20h-8zm142 0h8v20h-8z"/></g>
+          </svg>
         </div>
         <div class="live-metric">
           <span class="live-metric__label">Volumen</span>
@@ -627,6 +567,7 @@
     <div id="modalSheet" class="modal-sheet">
       <div class="modal-sheet__header">
         <h3 id="modalTitle" class="modal-sheet__title">Título</h3>
+        <button id="modalCustomBtn" class="btn-link hidden" type="button">Crear ejercicio personalizado</button>
         <button id="modalCloseBtn" class="icon-btn" type="button" aria-label="Cerrar">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
@@ -640,6 +581,6 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <script src="./data/exercises.js"></script>
-  <script src="./app.js?v=9"></script>
+  <script src="./app.js?v=10"></script>
 </body>
 </html>
