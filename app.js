@@ -146,6 +146,29 @@
     return markup;
   }
 
+  function openExerciseInfo(exercise) {
+    if (!exercise) return;
+    const primary = normalizeMuscleKey(exercise.primaryMuscle);
+    const secondary = (exercise.secondaryMuscles || []).map(normalizeMuscleKey);
+    openModal(exercise.name, `
+      <div class="muscle-map-modal">
+        ${renderMuscleMap(primary, secondary, false, 'front')}
+        ${renderMuscleMap(primary, secondary, false, 'back')}
+      </div>
+      <div class="muscle-map-legend">
+        <span><i class="muscle-map-legend__primary"></i><strong>Músculo principal:</strong> ${escapeHtml(MUSCLE_LABELS[primary] || primary)}</span>
+        <span><i class="muscle-map-legend__secondary"></i><strong>Secundarios:</strong> ${escapeHtml(secondary.map((key) => MUSCLE_LABELS[key] || key).join(', ') || '—')}</span>
+      </div>
+      <p class="card-desc"><strong>Grupo:</strong> ${escapeHtml(exercise.muscle)} · <strong>Equipo:</strong> ${escapeHtml(exercise.equipment)}</p>
+      <p class="card-desc"><strong>Pasos técnicos:</strong></p>
+      <ol>${(exercise.steps || []).map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol>
+    `, '<button id="closeExerciseDetails" class="btn btn-primary btn-block" type="button">Cerrar</button>', () => {
+      const close = $('#closeExerciseDetails');
+      if (close) close.addEventListener('click', closeModal);
+      hydrateMuscleMaps($('#modalBody'));
+    });
+  }
+
   function saveDraftSession() {
     if (!state.activeWorkout) return;
     localStorage.setItem('kronos_active_workout', JSON.stringify(state.activeWorkout));
@@ -527,11 +550,30 @@
   }
 
   function getWeeklyLogs() {
-    const now = Date.now();
+    const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const day = start.getDay();
+    start.setDate(start.getDate() - ((day + 6) % 7));
+    const end = new Date(start);
+    end.setDate(end.getDate() + 7);
     return state.logs.filter((log) => {
-      const time = new Date(log.completed_at || log.finished_at || log.created_at || 0).getTime();
-      return time > now - 7 * 86400000 && time <= now;
+      const date = new Date(log.completed_at || log.finished_at || log.created_at || 0);
+      return !Number.isNaN(date.getTime()) && date >= start && date < end;
     });
+  }
+
+  function formatWeeklyVolume(value) {
+    const volume = Number(value) || 0;
+    if (volume > 10000) return `${(volume / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} t`;
+    return `${volume.toLocaleString('es-ES', { maximumFractionDigits: 1 })} kg`;
+  }
+
+  function formatWeeklyDuration(seconds) {
+    const minutes = Math.round((Number(seconds) || 0) / 60);
+    if (minutes < 60) return `${minutes} min`;
+    const hours = Math.floor(minutes / 60);
+    const remainder = minutes % 60;
+    return remainder ? `${hours}h ${remainder}m` : `${hours}h`;
   }
 
   function renderHome() {
@@ -552,9 +594,10 @@
     $('#homeStreakBadge').innerHTML = `${metricIconSvg('streak')}<span>${streak} ${streak === 1 ? 'día' : 'días'} de racha</span>`;
     const latestPr = findLatestPr();
     $('#homeLatestPrBadge').innerHTML = `${metricIconSvg('trophy')}<span>${latestPr ? `PR · ${escapeHtml(latestPr.exercise)}` : 'Sin PR todavía'}</span>`;
-    $('#coachPulseName').textContent = profile.coach_name || 'Coach Vega';
-    const mood = localStorage.getItem(`kronos_mood_${state.user.id}_${new Date().toDateString()}`) || 'normal';
-    setCoachMood(mood, false);
+    const weeklyVolume = week.reduce((sum, log) => sum + (Number(log.total_volume) || 0), 0);
+    const weeklySeconds = week.reduce((sum, log) => sum + (Number(log.duration_seconds) || 0), 0);
+    $('#homeWeeklyVolume').textContent = formatWeeklyVolume(weeklyVolume);
+    $('#homeWeeklyTime').textContent = formatWeeklyDuration(weeklySeconds);
     const list = $('#homeRoutinesSection');
     if (!state.routines.length) {
       list.innerHTML = `<article class="routine-card"><div class="routine-card__top"><div><h4 class="routine-card__title">Aún no tienes rutinas</h4><div class="routine-card__meta">Crea tu primer plan para empezar.</div></div></div><button class="btn btn-primary btn-block" type="button" data-action="create-routine">+ Crear mi primera rutina</button></article>`;
@@ -685,26 +728,6 @@
         ).join('')}</div>` : ''}
       </article>`;
     }).join('');
-  }
-
-  function setCoachMood(mood, persist) {
-    const card = $('#coachPulseCard');
-    const copy = {
-      high: ['Energía a tope', 'Aprovecha el impulso: mantén la técnica y busca progresar con control.', 'pulse-glow-high'],
-      normal: ['Buen equilibrio', 'Entrena con intención y ajusta el esfuerzo a tus sensaciones.', 'pulse-glow-normal'],
-      low: ['Hoy toca escuchar al cuerpo', 'Baja un punto la intensidad, prioriza la técnica y descansa si lo necesitas.', 'pulse-glow-low']
-    }[mood] || null;
-    if (!copy) return;
-    card.classList.remove('pulse-glow-high', 'pulse-glow-normal', 'pulse-glow-low');
-    card.classList.add(copy[2]);
-    $('#coachPulseGreeting').textContent = copy[0];
-    $('#coachPulseMessage').textContent = copy[1];
-    const status = $('#coachPulseStatus');
-    if (status) {
-      status.textContent = mood === 'high' ? 'A tope' : mood === 'low' ? 'Fatigado' : 'Normal';
-    }
-    $$('#coachMoodRow [data-mood]').forEach((button) => button.classList.toggle('active', button.dataset.mood === mood));
-    if (persist) localStorage.setItem(`kronos_mood_${state.user.id}_${new Date().toDateString()}`, mood);
   }
 
   function workoutSets(log) {
@@ -1542,25 +1565,7 @@
         }));
         $$('#modalBody [data-info-exercise]').forEach((button) => button.addEventListener('click', () => {
           const exercise = state.exercises.find((item) => item.id === button.dataset.infoExercise);
-          if (!exercise) return;
-          const primary = normalizeMuscleKey(exercise.primaryMuscle);
-          const secondary = (exercise.secondaryMuscles || []).map(normalizeMuscleKey);
-          openModal(exercise.name, `
-            <div class="muscle-map-modal">
-              ${renderMuscleMap(primary, secondary, false, 'front')}
-              ${renderMuscleMap(primary, secondary, false, 'back')}
-            </div>
-            <div class="muscle-map-legend">
-              <span><i class="muscle-map-legend__primary"></i><strong>Músculo principal:</strong> ${escapeHtml(MUSCLE_LABELS[primary] || primary)}</span>
-              <span><i class="muscle-map-legend__secondary"></i><strong>Secundarios:</strong> ${escapeHtml(secondary.map((key) => MUSCLE_LABELS[key] || key).join(', ') || '—')}</span>
-            </div>
-            <p class="card-desc"><strong>Grupo:</strong> ${escapeHtml(exercise.muscle)} · <strong>Equipo:</strong> ${escapeHtml(exercise.equipment)}</p>
-            <p class="card-desc"><strong>Pasos técnicos:</strong></p>
-            <ol>${exercise.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol>
-          `, '<button id="closeExerciseDetails" class="btn btn-primary btn-block" type="button">Cerrar</button>', () => {
-            $('#closeExerciseDetails').addEventListener('click', closeModal);
-            hydrateMuscleMaps($('#modalBody'));
-          });
+          openExerciseInfo(exercise);
         }));
         $$('#modalBody [data-remove-exercise]').forEach((button) => button.addEventListener('click', () => {
           draft.exercises = draft.exercises.filter((item) => item.exerciseId !== button.dataset.removeExercise);
@@ -1649,7 +1654,7 @@
     return `<div class="picker-item exercise-picker-row ${selected.has(exercise.id) ? 'selected' : ''}">
       ${exerciseMediaHtml(exercise, 'exercise-media exercise-media--small')}
       <button class="exercise-picker-row__add" type="button" data-add-exercise="${escapeHtml(exercise.id)}"><span>${escapeHtml(exercise.name)}<small>${escapeHtml(exercise.discipline)} · ${escapeHtml(exercise.muscle)}</small></span><span>${selected.has(exercise.id) ? '✓' : '+'}</span></button>
-      <button class="icon-btn" type="button" data-info-exercise="${escapeHtml(exercise.id)}" aria-label="Ver detalles">ⓘ</button>
+      <button class="icon-btn" type="button" data-info-exercise="${escapeHtml(exercise.id)}" aria-label="Ver detalles">(i)</button>
     </div>`;
   }
 
@@ -1732,6 +1737,7 @@
         <div class="active-exercise-card__head">
           ${exerciseMediaHtml(exercise || { name: item.name, muscle: 'Full Body' }, 'exercise-media')}
           <div><h3>${escapeHtml(item.name)} ${superLabel ? `<span class="badge badge-emerald">${superLabel}</span>` : ''}</h3><span class="section-subtitle">Rango rep · ${escapeHtml(item.reps || 10)} · Último registro: ${escapeHtml(lastRecord || '—')}</span></div>
+          <button class="icon-btn" type="button" data-workout-info="${exerciseIndex}" aria-label="Ver cómo se hace el ejercicio">(i)</button>
           <button class="icon-btn" type="button" data-workout-action="${exerciseIndex}" aria-label="Acciones del ejercicio">⋮</button>
         </div>
         <div class="workout-pills">
@@ -1766,13 +1772,6 @@
     const volume = completed.reduce((total, set) => total + (Number(set.weight) || 0) * (Number(set.reps) || 0), 0);
     $('#activeVolumeVal').textContent = `${Math.round(volume * 10) / 10} kg`;
     $('#activeSetsVal').textContent = `${completed.length} / ${sets.length}`;
-    const muscles = new Set(workout.exercises.map((item) => {
-      const exercise = state.exercises.find((entry) => entry.id === item.exerciseId);
-      return exercise && exercise.muscle;
-    }));
-    $$('#activeMuscleMap [data-muscle]').forEach((group) => {
-      group.classList.toggle('is-active', muscles.has(group.dataset.muscle));
-    });
   }
 
   function openWorkoutActionSheet(exerciseIndex) {
@@ -2138,10 +2137,6 @@
     });
     const profileBadge = $('#activeProfileBadge');
     if (profileBadge) profileBadge.addEventListener('click', () => switchTab('perfil'));
-    $('#coachMoodRow').addEventListener('click', (event) => {
-      const button = event.target.closest('[data-mood]');
-      if (button) setCoachMood(button.dataset.mood, true);
-    });
     $('#homeRoutinesSection').addEventListener('click', (event) => {
       const button = event.target.closest('[data-action]');
       if (!button) return;
@@ -2200,10 +2195,17 @@
     });
     $('#activeExercisesContainer').addEventListener('click', (event) => {
       const action = event.target.closest('[data-workout-action]');
+      const infoButton = event.target.closest('[data-workout-info]');
       const setButton = event.target.closest('[data-workout-set]');
       const restButton = event.target.closest('[data-rest-exercise]');
       const noteButton = event.target.closest('[data-note-exercise]');
       if (action) openWorkoutActionSheet(Number(action.dataset.workoutAction));
+      if (infoButton) {
+        const exerciseIndex = Number(infoButton.dataset.workoutInfo);
+        const item = state.activeWorkout.exercises[exerciseIndex];
+        const exercise = state.exercises.find((entry) => entry.id === item.exerciseId);
+        openExerciseInfo(exercise || { name: item.name, muscle: 'Full Body', equipment: '—', primaryMuscle: 'core', secondaryMuscles: [], steps: [] });
+      }
       if (setButton) {
         const [exerciseIndex, setIndex] = setButton.dataset.workoutSet.split('-').map(Number);
         const set = state.activeWorkout.exercises[exerciseIndex].sets[setIndex];

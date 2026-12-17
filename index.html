@@ -50,7 +50,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=16">
+  <link rel="stylesheet" href="./styles.css?v=17">
 </head>
 <body>
   <div class="bg-fx" aria-hidden="true">
@@ -279,35 +279,18 @@
                 <span>Sin PR todavía</span>
               </span>
             </div>
-          </div>
-        </div>
-
-        <!-- Coach Interactivo ("Pulso del día") -->
-        <div id="coachPulseCard" class="glass-card coach-pulse-card pulse-glow-normal">
-          <div class="coach-pulse__head">
-            <div class="coach-avatar" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.8 14.2h6.7L11 22l8.2-12.2h-6.7L13 2Z"/></svg>
+            <div class="weekly-metrics" aria-label="Métricas de la semana actual">
+              <div class="weekly-metric">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V10M12 21V3M19 21v-7"/></svg>
+                <span>Volumen semanal</span>
+                <strong id="homeWeeklyVolume">0 kg</strong>
+              </div>
+              <div class="weekly-metric">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/></svg>
+                <span>Tiempo entrenado</span>
+                <strong id="homeWeeklyTime">0 min</strong>
+              </div>
             </div>
-            <div class="coach-pulse__title-wrap">
-              <span class="eyebrow accent-cyan"><span id="coachPulseName">Coach Kronos</span> · Pulso del día</span>
-              <h3 id="coachPulseGreeting" class="coach-pulse__greeting">Analizando tu estado de hoy...</h3>
-            </div>
-            <span id="coachPulseStatus" class="coach-pulse__status">Normal</span>
-          </div>
-          <p id="coachPulseMessage" class="coach-pulse__message">Elige cómo te sientes hoy para ajustar tu enfoque al instante.</p>
-          <div id="coachMoodRow" class="mood-selector" role="group" aria-label="¿Cómo te sientes hoy?">
-            <button type="button" class="mood-btn" data-mood="high">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.8 14.2h6.7L11 22l8.2-12.2h-6.7L13 2Z"/></svg>
-              <span>A tope</span>
-            </button>
-            <button type="button" class="mood-btn active" data-mood="normal">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h3l2.2-5 4.1 10 2.2-5H21"/></svg>
-              <span>Normal</span>
-            </button>
-            <button type="button" class="mood-btn" data-mood="low">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
-              <span>Fatigado</span>
-            </button>
           </div>
         </div>
 
@@ -483,17 +466,6 @@
             <button id="togglePauseWorkoutBtn" class="mini-pause-btn" type="button" aria-label="Pausar o reanudar cronómetro">⏸</button>
           </div>
         </div>
-        <div id="activeMuscleMap" class="active-muscle-map" aria-label="Músculos trabajados">
-          <svg viewBox="0 0 180 90" role="img" aria-label="Silhouette frontal y trasera">
-            <g class="muscle-silhouette" data-muscle="Pecho"><circle cx="46" cy="24" r="11"/><path d="M33 39h26v24H33z"/></g>
-            <g class="muscle-silhouette" data-muscle="Espalda"><circle cx="134" cy="24" r="11"/><path d="M121 39h26v24h-26z"/></g>
-            <g class="muscle-silhouette" data-muscle="Pierna"><path d="M35 62h9v25h-9zm14 0h9v25h-9zm86 0h9v25h-9zm14 0h9v25h-9z"/></g>
-            <g class="muscle-silhouette" data-muscle="Core"><path d="M40 48h12v17H40zm88 0h12v17h-12z"/></g>
-            <g class="muscle-silhouette" data-muscle="Hombro"><circle cx="27" cy="42" r="8"/><circle cx="153" cy="42" r="8"/></g>
-            <g class="muscle-silhouette" data-muscle="Bíceps"><path d="M21 50h8v20h-8zm150 0h8v20h-8z"/></g>
-            <g class="muscle-silhouette" data-muscle="Tríceps"><path d="M29 50h8v20h-8zm142 0h8v20h-8z"/></g>
-          </svg>
-        </div>
         <div class="live-metric">
           <span class="live-metric__label">Volumen</span>
           <strong id="activeVolumeVal" class="live-metric__value">0 kg</strong>
@@ -559,6 +531,6 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <script src="./data/exercises.js?v=11"></script>
-  <script src="./app.js?v=21"></script>
+  <script src="./app.js?v=23"></script>
 </body>
 </html>

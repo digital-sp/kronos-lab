@@ -320,6 +320,41 @@ button {
 
 .bento-hero__info { min-width: 0; flex: 1; }
 .bento-hero__title { margin: 0 0 3px; font-size: 17.5px; font-weight: 800; letter-spacing: -0.02em; }
+.weekly-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.weekly-metric {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  column-gap: 6px;
+  align-items: center;
+}
+
+.weekly-metric svg {
+  grid-row: 1 / span 2;
+  color: #19c2a6;
+}
+
+.weekly-metric span {
+  color: #71717a;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.weekly-metric strong {
+  color: #f4f4f5;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
 .bento-hero__sub { margin: 0; font-size: 12.5px; color: var(--text-secondary); }
 
 @keyframes fadeIn {
@@ -1035,7 +1070,7 @@ button {
 
 .workout-live-metrics {
   display: grid;
-  grid-template-columns: 1.2fr 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -2199,6 +2234,16 @@ button {
   min-width: 0;
 }
 
+.active-exercise-card__head > .muscle-map--mini {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 68px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
 .active-exercise-card__head h3 {
   margin: 0;
   font-size: 15px;
@@ -2235,31 +2280,6 @@ button {
 .active-set-row.completed .set-check {
   background: var(--emerald);
   border-color: var(--emerald);
-}
-
-.active-muscle-map {
-  width: 100%;
-  height: 92px;
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  overflow: hidden;
-}
-
-.active-muscle-map svg {
-  width: 100%;
-  height: 100%;
-}
-
-.muscle-silhouette {
-  fill: #334155;
-  opacity: 0.55;
-  transition: fill 0.2s ease, opacity 0.2s ease;
-}
-
-.muscle-silhouette.is-active {
-  fill: var(--emerald);
-  opacity: 1;
 }
 
 .rest-timer-bar.is-complete {
@@ -2700,113 +2720,6 @@ button {
   color: #fcd34d;
 }
 
-.coach-pulse-card {
-  transition: box-shadow 0.3s ease, border-color 0.3s ease;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.pulse-glow-high {
-  box-shadow: 0 0 24px rgba(16, 185, 129, 0.38), inset 0 0 15px rgba(16, 185, 129, 0.12);
-  border-color: rgba(16, 185, 129, 0.6) !important;
-}
-
-.pulse-glow-normal {
-  box-shadow: 0 0 16px rgba(25, 194, 166, 0.12), inset 0 0 8px rgba(25, 194, 166, 0.05);
-  border-color: rgba(25, 194, 166, 0.35) !important;
-}
-
-.pulse-glow-low {
-  box-shadow: 0 0 12px rgba(120, 150, 179, 0.12), inset 0 0 6px rgba(120, 150, 179, 0.04);
-  border-color: rgba(120, 150, 179, 0.28) !important;
-}
-
-.coach-pulse__head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.coach-avatar {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, var(--emerald), var(--cyan));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-  flex-shrink: 0;
-  box-shadow: 0 0 14px rgba(16, 185, 129, 0.3);
-}
-
-.coach-pulse__title-wrap {
-  min-width: 0;
-  flex: 1;
-}
-
-.coach-pulse__greeting {
-  margin: 2px 0 0;
-  font-size: 15.5px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-}
-
-.coach-pulse__message {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-secondary);
-  line-height: 1.45;
-}
-
-.mood-selector {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.mood-btn {
-  height: 44px;
-  border-radius: var(--radius-sm);
-  background: var(--pill-bg);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  font-size: 11.5px;
-  font-weight: 700;
-  gap: 1px;
-  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.mood-btn:active {
-  transform: scale(0.95);
-}
-
-.mood-btn.active[data-mood="high"] {
-  background: var(--emerald-soft);
-  border-color: var(--emerald);
-  color: #6ee7b7;
-  transform: scale(1.02);
-}
-
-.mood-btn.active[data-mood="normal"] {
-  background: var(--cyan-soft);
-  border-color: var(--cyan);
-  color: #67e8f9;
-  transform: scale(1.02);
-}
-
-.mood-btn.active[data-mood="low"] {
-  background: var(--blue-soft);
-  border-color: var(--blue);
-  color: #93c5fd;
-  transform: scale(1.02);
-}
-
   font-weight: 600;
   transition: all 0.15s ease;
 }
@@ -2988,8 +2901,7 @@ body {
 
 .top-bar__title,
 .section-title,
-.card-title,
-.coach-pulse__greeting {
+.card-title {
   letter-spacing: -0.01em;
 }
 
@@ -3023,135 +2935,10 @@ body {
   box-shadow: none;
 }
 
-.coach-pulse-card,
-.pulse-glow-high,
-.pulse-glow-normal,
-.pulse-glow-low {
-  box-shadow: none !important;
-  border-color: var(--border) !important;
-}
-
-.coach-pulse-card {
-  position: relative;
-  overflow: hidden;
-  padding: 12px;
-  gap: 7px;
-}
-
-.coach-pulse-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 12px;
-  right: 12px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--pulse-accent, #19c2a6);
-  opacity: 0.78;
-}
-
-.coach-pulse-card.pulse-glow-high {
-  --pulse-accent: #f59e0b;
-}
-
-.coach-pulse-card.pulse-glow-normal {
-  --pulse-accent: #19c2a6;
-}
-
-.coach-pulse-card.pulse-glow-low {
-  --pulse-accent: #7896b3;
-}
-
-.coach-avatar {
-  width: 32px;
-  height: 32px;
-  background: rgba(25, 194, 166, 0.12);
-  border: 1px solid rgba(25, 194, 166, 0.22);
-  color: var(--emerald);
-  box-shadow: none;
-  border-radius: 9px;
-}
-
-.coach-pulse__head {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-
-.coach-pulse__title-wrap {
-  flex: 1;
-  min-width: 0;
-}
-
-.coach-pulse__status {
-  padding: 3px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-secondary);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.coach-pulse__greeting {
-  margin: 1px 0 0;
-  font-size: 15px;
-  line-height: 1.25;
-}
-
-.coach-pulse__message {
-  margin: 0;
-  line-height: 1.35;
-}
-
-.mood-selector {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  background: rgba(0, 0, 0, 0.28);
-  border-radius: 12px;
-  padding: 4px;
-}
-
-.mood-btn {
-  height: 42px;
-  border-radius: 9px;
-  flex-direction: row;
-  gap: 5px;
-  font-size: 11px;
-  background: transparent;
-  border-color: transparent;
-}
-
-.mood-btn.active[data-mood="high"] {
-  background: rgba(245, 158, 11, 0.14);
-  border-color: rgba(245, 158, 11, 0.42);
-  color: #f5b84b;
-  transform: none;
-}
-
-.mood-btn.active[data-mood="normal"] {
-  background: rgba(25, 194, 166, 0.14);
-  border-color: rgba(25, 194, 166, 0.42);
-  color: #19c2a6;
-  transform: none;
-}
-
-.mood-btn.active[data-mood="low"] {
-  background: rgba(120, 150, 179, 0.14);
-  border-color: rgba(120, 150, 179, 0.42);
-  color: #91a9c1;
-  transform: none;
-}
-
 .kpi-pill,
 .badge,
 .filter-pill,
 .select-chip,
-.mood-btn,
 .profile-pill,
 .btn-chip {
   border-radius: 10px;
@@ -3165,7 +2952,6 @@ body {
 
 .btn,
 .icon-btn,
-.mood-btn,
 .filter-pill,
 .select-chip,
 .seg-btn,
@@ -3176,7 +2962,6 @@ body {
 
 .btn:active,
 .icon-btn:active,
-.mood-btn:active,
 .filter-pill:active,
 .select-chip:active,
 .seg-btn:active,
@@ -3390,20 +3175,5 @@ body {
   border-radius: 6px;
   padding: 2px;
   box-sizing: content-box;
-}
-
-.coach-pulse-card.pulse-glow-high .coach-avatar,
-.coach-pulse-card.pulse-glow-high .coach-pulse__status {
-  color: #f5b84b;
-}
-
-.coach-pulse-card.pulse-glow-normal .coach-avatar,
-.coach-pulse-card.pulse-glow-normal .coach-pulse__status {
-  color: #19c2a6;
-}
-
-.coach-pulse-card.pulse-glow-low .coach-avatar,
-.coach-pulse-card.pulse-glow-low .coach-pulse__status {
-  color: #91a9c1;
 }
 
