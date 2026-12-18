@@ -22,7 +22,11 @@
     workoutStartedAt: null,
     activeWorkout: null,
     activeWorkoutTimer: null,
-    restTimer: null
+    restTimer: null,
+    progressRange: 7,
+    progressExerciseId: '',
+    progressPrFilter: 'all',
+    progressStrengthMetric: 'weight'
   };
   let miniCalendarCursor = new Date();
   let selectedCalendarDay = null;
@@ -83,6 +87,26 @@
     return aliases[key] || 'core';
   }
 
+  function sanitizeSvgIds(svg, prefix) {
+    const ids = new Map();
+    svg.querySelectorAll('[id]').forEach((element) => {
+      const oldId = element.id;
+      const newId = `${prefix}-${oldId}`;
+      ids.set(oldId, newId);
+      element.id = newId;
+    });
+    svg.querySelectorAll('*').forEach((element) => {
+      Array.from(element.attributes).forEach((attribute) => {
+        let value = attribute.value;
+        ids.forEach((newId, oldId) => {
+          value = value.replace(new RegExp(`url\\(#${oldId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)`, 'g'), `url(#${newId})`);
+          if (attribute.name === 'href' && value === `#${oldId}`) value = `#${newId}`;
+        });
+        if (value !== attribute.value) element.setAttribute(attribute.name, value);
+      });
+    });
+  }
+
   function renderMuscleMap(primary, secondary, compact, viewOverride) {
     const primaryKey = normalizeMuscleKey(primary);
     const secondaryKeys = (Array.isArray(secondary) ? secondary : [])
@@ -111,6 +135,7 @@
         const view = container.dataset.view === 'back' ? 'back' : 'front';
         const source = await loadMuscleMapAsset(view);
         const svg = source.querySelector('svg').cloneNode(true);
+        sanitizeSvgIds(svg, `muscle-${view}-${Math.random().toString(36).slice(2)}`);
         const primary = normalizeMuscleKey(container.dataset.primary);
         const secondary = new Set((container.dataset.secondary || '').split(',').filter(Boolean));
         svg.setAttribute('viewBox', '0 0 2048 1024');
@@ -505,18 +530,21 @@
     state.logs = (logsResult.data || []).sort((a, b) =>
       new Date(b.completed_at || b.finished_at || b.created_at || 0) -
       new Date(a.completed_at || a.finished_at || a.created_at || 0));
+    renderProgress();
   }
 
   function switchTab(tab) {
     const views = {
       inicio: $('#viewInicio'),
       entrenos: $('#viewEntrenos'),
+      progreso: $('#viewProgreso'),
       dieta: $('#viewDieta'),
       perfil: $('#viewPerfil')
     };
     const labels = {
       inicio: 'Inicio',
       entrenos: 'Entrenos',
+      progreso: 'Progreso',
       dieta: 'Dieta',
       perfil: 'Perfil'
     };
@@ -547,8 +575,297 @@
     window.scrollTo(0, 0);
     if (tab === 'inicio') renderHome();
     if (tab === 'entrenos') renderWorkouts();
+    if (tab === 'progreso') renderProgress();
     if (tab === 'dieta') renderNutrition();
     if (tab === 'perfil') renderProfile();
+  }
+
+  function progressLogDate(log) {
+    const date = new Date(log.completed_at || log.finished_at || log.created_at || 0);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  function progressExerciseIds() {
+    const ids = new Set();
+    state.logs.forEach((log) => workoutSets(log).forEach((set) => {
+      const id = set.exercise_id || set.exerciseId;
+      if (id) ids.add(id);
+    }));
+    return Array.from(ids);
+  }
+
+  function progressExerciseName(id) {
+    const exercise = state.exercises.find((item) => item.id === id);
+    if (exercise) return exercise.name;
+    const set = state.logs.flatMap(workoutSets).find((entry) =>
+      (entry.exercise_id || entry.exerciseId) === id);
+    return set && set.exercise_name ? set.exercise_name : 'Ejercicio';
+  }
+
+  function progressMetricForExercise(exercise, sets, preference) {
+    const mode = exerciseTrackingMode(exercise || {});
+    if (mode === 'strength' || mode === 'bodyweight_reps') {
+      const candidates = sets.map((set) => {
+        const weight = Number(set.weight_kg || set.kg) || 0;
+        const reps = Number(set.reps) || 0;
+        if (weight <= 0) return null;
+        return {
+          value: preference === 'epley' && reps > 1
+            ? weight * (1 + reps / 30)
+            : weight,
+          unit: 'kg',
+          label: preference === 'epley' && reps > 1 ? '1RM est.' : 'Peso máx.'
+        };
+      }).filter(Boolean);
+      return candidates.length ? candidates.reduce((best, item) => item.value > best.value ? item : best) : null;
+    }
+    if (mode === 'cardio_distance' || mode === 'walking') {
+      const candidates = sets.map((set) => {
+        const distance = Number(set.distance) || 0;
+        if (distance <= 0) return null;
+        const unit = set.unit === 'm' || set.distance_unit === 'm' ? 'm' : 'km';
+        return { value: distance, unit, label: unit === 'm' ? 'Distancia máx.' : 'Distancia máx.' };
+      }).filter(Boolean);
+      if (!candidates.length) return null;
+      const unit = candidates[0].unit;
+      const matching = candidates.filter((item) => item.unit === unit);
+      return matching.reduce((best, item) => item.value > best.value ? item : best);
+    }
+    if (mode === 'swim') {
+      const value = sets.reduce((sum, set) => sum + (Number(set.meters) || 0), 0);
+      return value > 0 ? { value, unit: 'm', label: 'Metros totales' } : null;
+    }
+    if (mode === 'erg') {
+      const meters = sets.reduce((sum, set) => sum + (Number(set.meters) || 0), 0);
+      if (meters > 0) return { value: meters, unit: 'm', label: 'Metros totales' };
+      const calories = sets.reduce((sum, set) => sum + (Number(set.calories) || 0), 0);
+      return calories > 0 ? { value: calories, unit: 'kcal', label: 'Kcal totales' } : null;
+    }
+    if (mode === 'combat') {
+      const rounds = sets.filter((set) => set.completed !== false).length;
+      return rounds > 0 ? { value: rounds, unit: 'asaltos', label: 'Asaltos completados' } : null;
+    }
+    if (mode === 'timed_hold') {
+      const value = sets.reduce((max, set) => Math.max(max, Number(set.seconds) || 0), 0);
+      return value > 0 ? { value, unit: 'seg', label: 'Duración máx.' } : null;
+    }
+    return null;
+  }
+
+  function progressRecords(exerciseId, preference) {
+    const exercise = state.exercises.find((item) => item.id === exerciseId);
+    if (!exercise) return [];
+    const records = state.logs.map((log) => {
+      const sets = workoutSets(log).filter((set) =>
+        (set.exercise_id || set.exerciseId) === exerciseId);
+      const metric = progressMetricForExercise(exercise, sets, preference);
+      const date = progressLogDate(log);
+      return metric && date ? Object.assign({ date }, metric) : null;
+    }).filter(Boolean).sort((a, b) => a.date - b.date);
+    if (!records.length) return [];
+    const unit = records[0].unit;
+    return records.filter((item) => item.unit === unit);
+  }
+
+  function progressChartSvg(records) {
+    if (!records.length) return '<div class="empty-state">Sin datos reales para este ejercicio.</div>';
+    const width = 560;
+    const height = 230;
+    const pad = { left: 52, right: 20, top: 24, bottom: 42 };
+    const values = records.map((item) => item.value);
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const range = max - min || Math.max(1, max * 0.1);
+    const chartW = width - pad.left - pad.right;
+    const chartH = height - pad.top - pad.bottom;
+    const points = records.map((item, index) => ({
+      x: pad.left + (records.length === 1 ? chartW / 2 : index * chartW / (records.length - 1)),
+      y: pad.top + chartH - ((item.value - min + range * 0.08) / (range * 1.16)) * chartH,
+      item
+    }));
+    const path = points.map((point, index) =>
+      `${index ? 'L' : 'M'} ${point.x.toFixed(2)} ${point.y.toFixed(2)}`).join(' ');
+    const area = `${path} L ${points[points.length - 1].x} ${pad.top + chartH} L ${points[0].x} ${pad.top + chartH} Z`;
+    const maxIndex = values.indexOf(max);
+    const labels = new Set([0, maxIndex, records.length - 1]);
+    const grid = [0, 0.5, 1].map((ratio) => {
+      const y = pad.top + chartH * ratio;
+      const value = max - (max - min) * ratio;
+      return `<line x1="${pad.left}" y1="${y}" x2="${width - pad.right}" y2="${y}" class="progress-chart__grid"/>
+        <text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" class="progress-chart__axis">${value.toLocaleString('es-ES', { maximumFractionDigits: 1 })}</text>`;
+    }).join('');
+    const circles = points.map((point, index) => `
+      <circle cx="${point.x}" cy="${point.y}" r="5" class="progress-chart__point">
+        <title>${point.item.date.toLocaleDateString('es-ES')} · ${point.item.value.toLocaleString('es-ES', { maximumFractionDigits: 1 })} ${escapeHtml(point.item.unit)}</title>
+      </circle>
+      ${labels.has(index) ? `<text x="${point.x}" y="${point.y - 10}" text-anchor="middle" class="progress-chart__label">${point.item.value.toLocaleString('es-ES', { maximumFractionDigits: 1 })}</text>` : ''}`
+    ).join('');
+    return `<svg class="progress-chart__svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Evolución de ${escapeHtml(records[0].label)}">
+      <defs><linearGradient id="progressChartFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#19c2a6" stop-opacity=".22"/><stop offset="1" stop-color="#19c2a6" stop-opacity="0"/></linearGradient></defs>
+      ${grid}<path d="${area}" fill="url(#progressChartFill)"/><path d="${path}" class="progress-chart__line"/>
+      ${circles}<text x="${pad.left}" y="${height - 12}" class="progress-chart__axis">${records[0].date.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}</text>
+      <text x="${width - pad.right}" y="${height - 12}" text-anchor="end" class="progress-chart__axis">${records[records.length - 1].date.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}</text>
+    </svg>`;
+  }
+
+  function renderProgressChart() {
+    const chart = $('#progressExerciseChart');
+    const select = $('#progressExerciseSelect');
+    if (!chart || !select) return;
+    const ids = progressExerciseIds();
+    select.innerHTML = ids.length
+      ? ids.map((id) => `<option value="${escapeHtml(id)}">${escapeHtml(progressExerciseName(id))}</option>`).join('')
+      : '<option value="">Sin ejercicios registrados</option>';
+    if (!ids.length) {
+      chart.innerHTML = '<div class="empty-state"><strong>Completa tu primer entreno</strong>La evolución aparecerá con tus registros reales.</div>';
+      return;
+    }
+    if (!ids.includes(state.progressExerciseId)) state.progressExerciseId = ids[0];
+    select.value = state.progressExerciseId;
+    const exercise = state.exercises.find((item) => item.id === state.progressExerciseId);
+    const preference = state.progressStrengthMetric === 'epley' ? 'epley' : 'weight';
+    const records = progressRecords(state.progressExerciseId, preference);
+    if (!records.length) {
+      chart.innerHTML = '<div class="empty-state">Este ejercicio aún no tiene una marca utilizable.</div>';
+      return;
+    }
+    const mode = exerciseTrackingMode(exercise || {});
+    const toggle = (mode === 'strength' || mode === 'bodyweight_reps')
+      ? `<div class="progress-chart__toggle"><button type="button" class="seg-btn ${preference === 'weight' ? 'active' : ''}" data-progress-strength="weight">Peso máx.</button><button type="button" class="seg-btn ${preference === 'epley' ? 'active' : ''}" data-progress-strength="epley">1RM est.</button></div>`
+      : '';
+    chart.innerHTML = `${toggle}<div class="progress-chart__meta"><strong>${escapeHtml(records[records.length - 1].label)}</strong><span>${escapeHtml(records[records.length - 1].unit)}</span></div>${progressChartSvg(records)}`;
+  }
+
+  function progressMuscleFrequency(days) {
+    const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    start.setDate(start.getDate() - (days - 1));
+    const frequency = new Map();
+    state.logs.forEach((log) => {
+      const date = progressLogDate(log);
+      if (!date || date < start || date > new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59)) return;
+      const exerciseIds = new Set(workoutSets(log).map((set) => set.exercise_id || set.exerciseId).filter(Boolean));
+      exerciseIds.forEach((id) => {
+        const exercise = state.exercises.find((item) => item.id === id);
+        if (!exercise) return;
+        const primary = normalizeMuscleKey(exercise.primaryMuscle);
+        const secondary = (exercise.secondaryMuscles || []).map(normalizeMuscleKey);
+        frequency.set(primary, (frequency.get(primary) || 0) + 1);
+        secondary.forEach((key) => frequency.set(key, (frequency.get(key) || 0) + 0.5));
+      });
+    });
+    return frequency;
+  }
+
+  async function hydrateProgressMuscleMaps(frequency) {
+    const containers = $$('.muscle-map[data-muscle-map]', $('#progressMuscleMaps'));
+    await Promise.all(containers.map(async (container) => {
+      try {
+        const view = container.dataset.view === 'back' ? 'back' : 'front';
+        const source = await loadMuscleMapAsset(view);
+        const svg = source.querySelector('svg').cloneNode(true);
+        sanitizeSvgIds(svg, `progress-${view}-${Math.random().toString(36).slice(2)}`);
+        svg.setAttribute('viewBox', '0 0 2048 1024');
+        svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+        svg.querySelectorAll('[data-muscle]').forEach((group) => {
+          const value = frequency.get(normalizeMuscleKey(group.dataset.muscle)) || 0;
+          group.style.fill = value > 0 ? '#19c2a6' : '#232327';
+          group.style.opacity = value <= 0 ? '0.72' : value <= 1 ? '0.55' : value <= 3 ? '0.78' : '1';
+        });
+        container.replaceChildren(svg);
+      } catch (error) {
+        console.error('[KRONOS progress-map]', error);
+        container.innerHTML = '<span class="muscle-map__fallback">MAPA</span>';
+      }
+    }));
+  }
+
+  function renderProgressMuscleMap() {
+    const container = $('#progressMuscleMaps');
+    if (!container) return;
+    const frequency = progressMuscleFrequency(state.progressRange);
+    container.innerHTML = `${renderMuscleMap('core', [], false, 'front')}${renderMuscleMap('core', [], false, 'back')}`;
+    hydrateProgressMuscleMaps(frequency);
+    const least = frequency.size ? Object.keys(MUSCLE_LABELS)
+      .map((key) => ({ key, value: frequency.get(key) || 0 }))
+      .sort((a, b) => a.value - b.value)
+      .slice(0, 3) : [];
+    $('#progressLeastWorked').innerHTML = least.length
+      ? `<span>Menos trabajados</span>${least.map((item) =>
+        `<strong>${escapeHtml(MUSCLE_LABELS[item.key])} · ${item.value.toLocaleString('es-ES', { maximumFractionDigits: 1 })}</strong>`).join('')}`
+      : '';
+  }
+
+  function renderProgressConsistency() {
+    const container = $('#progressConsistency');
+    if (!container) return;
+    const now = new Date();
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+    const weeks = [];
+    for (let offset = 3; offset >= 0; offset--) {
+      const start = new Date(monday);
+      start.setDate(start.getDate() - offset * 7);
+      const end = new Date(start);
+      end.setDate(end.getDate() + 7);
+      const count = state.logs.filter((log) => {
+        const date = progressLogDate(log);
+        return date && date >= start && date < end;
+      }).length;
+      weeks.push({ start, count });
+    }
+    const max = Math.max(1, ...weeks.map((item) => item.count));
+    container.innerHTML = weeks.map((item, index) => `
+      <div class="progress-consistency__week">
+        <span>${item.start.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}</span>
+        <div class="progress-consistency__track"><i style="height:${Math.max(item.count ? 18 : 5, item.count / max * 100)}%"></i></div>
+        <strong>${item.count}</strong>
+        <small>${index === 3 ? 'Actual' : `${index + 1}ª anterior`}</small>
+      </div>`).join('');
+  }
+
+  function progressPrs() {
+    return progressExerciseIds().map((id) => {
+      const exercise = state.exercises.find((item) => item.id === id);
+      const records = progressRecords(id, 'weight');
+      if (!records.length) return null;
+      const best = records.reduce((current, item) => item.value > current.value ? item : current);
+      return {
+        id,
+        exercise,
+        name: progressExerciseName(id),
+        value: best.value,
+        unit: best.unit,
+        label: best.label,
+        date: best.date,
+        category: ['strength', 'bodyweight_reps'].includes(exerciseTrackingMode(exercise || {})) ? 'strength' : 'other'
+      };
+    }).filter(Boolean).sort((a, b) => b.date - a.date);
+  }
+
+  function renderProgressPrs() {
+    const list = $('#progressPrList');
+    const filter = $('#progressPrFilter');
+    if (!list || !filter) return;
+    const prs = progressPrs();
+    filter.classList.toggle('hidden', prs.length <= 6);
+    const visible = state.progressPrFilter === 'all'
+      ? prs
+      : prs.filter((item) => item.category === state.progressPrFilter);
+    list.innerHTML = visible.length ? visible.map((item) => `
+      <article class="progress-pr">
+        <span class="progress-pr__icon">${metricIconSvg('trophy')}</span>
+        <div><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(item.label)} · ${item.date.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}</span></div>
+        <b>${item.value.toLocaleString('es-ES', { maximumFractionDigits: 1 })} ${escapeHtml(item.unit)}</b>
+      </article>`).join('') : '<div class="empty-state">Aún no hay récords reales.</div>';
+  }
+
+  function renderProgress() {
+    if (!$('#viewProgreso')) return;
+    renderProgressMuscleMap();
+    renderProgressChart();
+    renderProgressConsistency();
+    renderProgressPrs();
   }
 
   function getWeeklyLogs() {
@@ -876,7 +1193,7 @@
     $('#workoutLogsCountLabel').textContent = `${state.logs.length} sesiones registradas`;
     $('#workoutLogsList').innerHTML = state.logs.length ? state.logs.map((log) => {
       const date = log.completed_at || log.finished_at || log.created_at;
-      return `<article class="routine-card"><div class="routine-card__top"><div><h4 class="routine-card__title">${escapeHtml(log.name || log.routine_name || 'Entrenamiento')}</h4><div class="routine-card__meta">${date ? new Date(date).toLocaleString('es-ES') : 'Sesión'} · ${logCountLabel(log)}</div></div></div></article>`;
+      return `<article class="routine-card"><div class="routine-card__top"><div><h4 class="routine-card__title">${escapeHtml(log.name || log.routine_name || 'Entrenamiento')}</h4><div class="routine-card__meta">${date ? new Date(date).toLocaleString('es-ES') : 'Sesión'} · ${logCountLabel(log)}</div></div>${log.id ? `<button class="icon-btn" type="button" data-action="delete-log" data-id="${escapeHtml(log.id)}" aria-label="Eliminar registro">🗑️</button>` : ''}</div></article>`;
     }).join('') : `<div class="empty-state">Tus entrenamientos completados aparecerán aquí.</div>`;
   }
 
@@ -1729,6 +2046,7 @@
             closeModal();
             renderWorkouts();
             renderHome();
+            renderProgress();
             showToast('Rutina guardada en Supabase.', 'success');
           } catch (error) {
             console.error('[KRONOS routine]', error);
@@ -2348,6 +2666,16 @@
     renderHome();
   }
 
+  async function deleteWorkoutLog(log) {
+    if (!window.confirm(`¿Eliminar el registro "${log.name || log.routine_name || 'Entrenamiento'}"?`)) return;
+    const result = await state.client.from('workout_logs').delete().eq('id', log.id).eq('user_id', state.user.id);
+    if (result.error) throw result.error;
+    state.logs = state.logs.filter((item) => item.id !== log.id);
+    renderWorkouts();
+    renderHome();
+    renderProgress();
+  }
+
   async function activateSession(session, onboarding, verifiedUser) {
     if (!session || !session.user) {
       showSignedOut();
@@ -2503,6 +2831,33 @@
       const button = event.target.closest('.nav-item');
       if (button && button.dataset.tab) switchTab(button.dataset.tab);
     });
+    const progressView = $('#viewProgreso');
+    if (progressView) progressView.addEventListener('click', (event) => {
+      const range = event.target.closest('[data-progress-range]');
+      if (range) {
+        state.progressRange = Number(range.dataset.progressRange) === 30 ? 30 : 7;
+        $$('.seg-btn[data-progress-range]', progressView).forEach((button) =>
+          button.classList.toggle('active', button === range));
+        renderProgressMuscleMap();
+      }
+      const strength = event.target.closest('[data-progress-strength]');
+      if (strength) {
+        state.progressStrengthMetric = strength.dataset.progressStrength === 'epley' ? 'epley' : 'weight';
+        renderProgressChart();
+      }
+      const filter = event.target.closest('[data-progress-pr-filter]');
+      if (filter) {
+        state.progressPrFilter = filter.dataset.progressPrFilter;
+        $$('.seg-btn[data-progress-pr-filter]', progressView).forEach((button) =>
+          button.classList.toggle('active', button === filter));
+        renderProgressPrs();
+      }
+    });
+    const progressSelect = $('#progressExerciseSelect');
+    if (progressSelect) progressSelect.addEventListener('change', () => {
+      state.progressExerciseId = progressSelect.value;
+      renderProgressChart();
+    });
     const profileBadge = $('#activeProfileBadge');
     if (profileBadge) profileBadge.addEventListener('click', () => switchTab('perfil'));
     $('#homeRoutinesSection').addEventListener('click', (event) => {
@@ -2533,6 +2888,16 @@
       });
       if (button.dataset.action === 'delete-routine') deleteRoutine(routine).catch((error) => {
         console.error('[KRONOS routine]', error);
+        showToast(`No se pudo eliminar: ${errorMessage(error)}`);
+      });
+    });
+    $('#workoutLogsList').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-action="delete-log"]');
+      if (!button) return;
+      const log = state.logs.find((item) => item.id === button.dataset.id);
+      if (!log) return;
+      deleteWorkoutLog(log).catch((error) => {
+        console.error('[KRONOS workout-log]', error);
         showToast(`No se pudo eliminar: ${errorMessage(error)}`);
       });
     });

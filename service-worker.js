@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kronos-lab-cache-v20';
+const CACHE_NAME = 'kronos-lab-cache-v21';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

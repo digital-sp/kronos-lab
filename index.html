@@ -50,7 +50,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=18">
+  <link rel="stylesheet" href="./styles.css?v=19">
 </head>
 <body>
   <div class="bg-fx" aria-hidden="true">
@@ -345,7 +345,63 @@
         <div id="workoutLogsList" class="card-stack"></div>
       </section>
 
-      <!-- TAB 3: DIETA (ESTRUCTURA BASE FASE 2) -->
+      <!-- TAB 3: PROGRESO -->
+      <section id="viewProgreso" class="tab-view hidden" hidden>
+        <div class="glass-card progress-card">
+          <div class="progress-card__heading">
+            <div>
+              <span class="eyebrow">Actividad muscular</span>
+              <h2 class="card-title">Mapa de carga</h2>
+            </div>
+            <div class="segmented-control" aria-label="Rango de actividad muscular">
+              <button type="button" class="seg-btn active" data-progress-range="7">7 días</button>
+              <button type="button" class="seg-btn" data-progress-range="30">30 días</button>
+            </div>
+          </div>
+          <div id="progressMuscleMaps" class="progress-muscle-maps"></div>
+          <div class="progress-legend">
+            <span><i class="progress-legend__swatch is-none"></i>Sin estímulo</span>
+            <span><i class="progress-legend__swatch is-medium"></i>Moderado</span>
+            <span><i class="progress-legend__swatch is-high"></i>Frecuente</span>
+          </div>
+          <div id="progressLeastWorked" class="progress-least-worked"></div>
+        </div>
+
+        <div class="glass-card progress-card">
+          <div class="progress-card__heading">
+            <div>
+              <span class="eyebrow">Evolución por ejercicio</span>
+              <h2 class="card-title">Tu progresión</h2>
+            </div>
+            <select id="progressExerciseSelect" class="input-field select-field progress-exercise-select" aria-label="Ejercicio"></select>
+          </div>
+          <div id="progressExerciseChart" class="progress-chart"></div>
+        </div>
+
+        <div class="glass-card progress-card">
+          <div class="progress-card__heading">
+            <div>
+              <span class="eyebrow">Constancia</span>
+              <h2 class="card-title">Últimas 4 semanas</h2>
+            </div>
+          </div>
+          <div id="progressConsistency" class="progress-consistency"></div>
+          <div class="progress-card__heading progress-pr-heading">
+            <div>
+              <span class="eyebrow">Récords personales</span>
+              <h2 class="card-title">Mejores marcas</h2>
+            </div>
+            <div id="progressPrFilter" class="segmented-control hidden" aria-label="Filtro de récords">
+              <button type="button" class="seg-btn active" data-progress-pr-filter="all">Todos</button>
+              <button type="button" class="seg-btn" data-progress-pr-filter="strength">Fuerza</button>
+              <button type="button" class="seg-btn" data-progress-pr-filter="other">Cardio/Otros</button>
+            </div>
+          </div>
+          <div id="progressPrList" class="progress-pr-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: DIETA (ESTRUCTURA BASE FASE 2) -->
       <section id="viewDieta" class="tab-view hidden" hidden>
         <div class="glass-card nutrition-hero">
           <span class="eyebrow">Objetivos diarios calculados</span>
@@ -376,7 +432,7 @@
         </div>
       </section>
 
-      <!-- TAB 4: PERFIL / PRIVACIDAD -->
+      <!-- TAB 5: PERFIL / PRIVACIDAD -->
       <section id="viewPerfil" class="tab-view hidden" hidden>
         <div class="glass-card">
           <div class="profile-hero">
@@ -420,16 +476,20 @@
       </button>
     </div>
 
-    <!-- Bottom Floating Dock Navigation (4 tabs + sliding indicator) -->
+    <!-- Bottom Floating Dock Navigation (5 tabs + sliding indicator) -->
     <nav class="bottom-nav" aria-label="Navegación principal">
       <div id="navSlider" class="nav-slider" aria-hidden="true"></div>
       <button class="nav-item active" data-tab="inicio" type="button">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11"/><path d="M21 21l-1-1"/><path d="M3 3l1 1"/><path d="M18 22l4-4"/><path d="M2 6l4-4"/><path d="M3 10l7-7"/><path d="M14 21l7-7"/></svg>
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M9.5 20v-6h5v6"/></svg>
         <span>Inicio</span>
       </button>
       <button class="nav-item" data-tab="entrenos" type="button">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11"/><path d="M21 21l-1-1"/><path d="M3 3l1 1"/><path d="M18 22l4-4"/><path d="M2 6l4-4"/><path d="M3 10l7-7"/><path d="M14 21l7-7"/></svg>
         <span>Entrenos</span>
+      </button>
+      <button class="nav-item" data-tab="progreso" type="button">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7"/></svg>
+        <span>Progreso</span>
       </button>
       <button class="nav-item" data-tab="dieta" type="button">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/><path d="M10 2c1 .5 2 2 2 5"/></svg>
@@ -531,6 +591,6 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <script src="./data/exercises.js?v=12"></script>
-  <script src="./app.js?v=24"></script>
+  <script src="./app.js?v=25"></script>
 </body>
 </html>
