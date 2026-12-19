@@ -125,6 +125,12 @@ window.KRONOS_DEFAULTS = (function () {
       if (/gemelo|tal[oó]n|calf/.test(text)) {
         primary = 'gemelos';
         secondary = ['cuadriceps'];
+      } else if (/abductor|patada de gl[uú]teo/.test(text)) {
+        primary = 'gluteo';
+        secondary = ['cuadriceps', 'core'];
+      } else if (/aductor/.test(text)) {
+        primary = 'isquios';
+        secondary = ['cuadriceps', 'gluteo'];
       } else if (/peso muerto|rumano|curl femoral|isquio/.test(text)) {
         primary = 'isquios';
         secondary = ['gluteo', 'core'];
@@ -206,15 +212,41 @@ window.KRONOS_DEFAULTS = (function () {
 
   window.getExerciseTrackingMode = getExerciseTrackingMode;
 
-  function ex(id, name, muscle, equipment, discipline, spaces, anim, steps, cardioMode) {
+  function inferDisciplineKey(discipline, cardioMode, name) {
+    const text = String(name || '').toLowerCase();
+    const mode = String(cardioMode || '').toLowerCase();
+    if (mode === 'caminar') return 'caminar';
+    if (mode === 'running') return 'running';
+    if (mode === 'ciclismo') return 'ciclismo';
+    if (mode === 'natación' || mode === 'natacion') return 'natacion';
+    if (mode === 'máquinas de cardio' || mode === 'maquinas de cardio') return 'maquinas_cardio';
+    if (/combate/i.test(discipline)) return 'combate';
+    if (/funcional/i.test(discipline)) return 'funcional';
+    if (/cardio/i.test(discipline)) {
+      if (/nataci[oó]n|crol|espalda|braza/.test(text)) return 'natacion';
+      if (/ciclismo|bici|bike|el[ií]ptica/.test(text)) return 'ciclismo';
+      if (/remo indoor|skierg|air bike|assault bike/.test(text)) return 'maquinas_cardio';
+      if (/caminata|caminar|fartlek|walking/.test(text)) return 'caminar';
+      return 'running';
+    }
+    return 'fuerza';
+  }
+
+  function ex(id, name, muscle, equipment, discipline, spaces, anim, steps, cardioMode, trackingModeOverride) {
     const muscleMap = inferMuscleMap(muscle, name, discipline, cardioMode);
+    const disciplineKey = inferDisciplineKey(discipline, cardioMode, name);
     return {
       id, name, muscle, equipment, discipline, spaces, anim, steps,
+      disciplineKey,
+      subdiscipline: cardioMode || muscle,
+      disciplineAliases: disciplineKey === 'maquinas_cardio'
+        ? ['maquinas_cardio', 'ergometros']
+        : [],
       primaryMuscle: muscleMap.primaryMuscle,
       secondaryMuscles: muscleMap.secondaryMuscles,
       cardioMode: cardioMode || null,
       cardioSubmode: cardioMode ? inferCardioSubmode(cardioMode, name) : null,
-      trackingMode: getExerciseTrackingMode({ name, discipline, equipment, cardioMode }),
+      trackingMode: trackingModeOverride || getExerciseTrackingMode({ name, discipline, equipment, cardioMode }),
       mediaSlug: VERIFIED_MEDIA_SLUGS[id] || null,
       custom: false
     };
@@ -428,6 +460,133 @@ window.KRONOS_DEFAULTS = (function () {
       'Avanza manteniendo pelvis neutra (sin arquear lumbar).',
       'Regresa tirando desde el core.'
     ]),
+
+    // --- MÁQUINAS, POLEAS Y MULTIPOWER (catálogo completo) ---
+    ex('ex-remo-pecho-apoyado', 'Remo en máquina con pecho apoyado', 'Espalda', 'Máquina', 'Fuerza', ['gym'], 'pull', [
+      'Ajusta el pecho al apoyo y mantiene la espalda neutra.',
+      'Tira de los agarres hacia las costillas juntando escápulas.',
+      'Extiende brazos controlado sin despegar el pecho.'
+    ], null, 'strength'),
+    ex('ex-remo-iso-unilateral', 'Remo en máquina unilateral (iso-lateral)', 'Espalda', 'Máquina', 'Fuerza', ['gym'], 'pull', [
+      'Siéntate centrado y apoya el pecho en el respaldo.',
+      'Tira de un lado hacia la cadera manteniendo torso estable.',
+      'Regresa lento y alterna lados sin rotar.'
+    ], null, 'strength'),
+    ex('ex-jalon-ancho', 'Jalón al pecho agarre ancho', 'Espalda', 'Polea', 'Fuerza', ['gym'], 'pull', [
+      'Agarra la barra más ancho que los hombros.',
+      'Tira hacia la parte alta del pecho llevando codos hacia abajo.',
+      'Estira los brazos sin perder el control del dorsal.'
+    ], null, 'strength'),
+    ex('ex-jalon-neutro', 'Jalón al pecho agarre neutro/cerrado', 'Espalda', 'Polea', 'Fuerza', ['gym'], 'pull', [
+      'Sujeta el agarre neutro con palmas enfrentadas.',
+      'Tira hasta la clavícula llevando codos pegados al torso.',
+      'Sube controlado hasta estirar por completo.'
+    ], null, 'strength'),
+    ex('ex-dominadas-asistidas-maquina', 'Dominadas asistidas en máquina', 'Espalda', 'Máquina', 'Fuerza', ['gym'], 'pull', [
+      'Selecciona el contrapeso que permita rango completo.',
+      'Cuelga, activa escápulas y tira hasta pasar la barbilla.',
+      'Baja despacio hasta extender brazos.'
+    ], null, 'strength'),
+    ex('ex-press-pecho-convergente', 'Press de pecho en máquina convergente', 'Pecho', 'Máquina', 'Fuerza', ['gym'], 'press', [
+      'Ajusta asiento y agarres a la altura media del pecho.',
+      'Empuja acercando los brazos en trayectoria convergente.',
+      'Controla el retorno manteniendo hombros bajos.'
+    ], null, 'strength'),
+    ex('ex-press-inclinado-maquina', 'Press inclinado en máquina', 'Pecho', 'Máquina', 'Fuerza', ['gym'], 'press', [
+      'Regula el respaldo para trabajar la parte alta del pecho.',
+      'Empuja sin separar espalda del respaldo.',
+      'Regresa controlado hasta sentir estiramiento suave.'
+    ], null, 'strength'),
+    ex('ex-cruce-poleas-alta', 'Cruce de poleas alta', 'Pecho', 'Polea', 'Fuerza', ['gym'], 'press', [
+      'Coloca las poleas por encima de los hombros.',
+      'Cierra los brazos hacia abajo y al centro del pecho.',
+      'Regresa con codos semiflexionados sin perder control.'
+    ], null, 'strength'),
+    ex('ex-cruce-poleas-media', 'Cruce de poleas media', 'Pecho', 'Polea', 'Fuerza', ['gym'], 'press', [
+      'Ajusta las poleas a la altura del pecho.',
+      'Lleva las manos al centro apretando el pectoral.',
+      'Abre controlado hasta sentir estiramiento.'
+    ], null, 'strength'),
+    ex('ex-fondos-asistidos-maquina', 'Fondos asistidos en máquina', 'Pecho', 'Máquina', 'Fuerza', ['gym'], 'press', [
+      'Apoya rodillas en el contrapeso y sujeta las asas.',
+      'Baja con torso ligeramente inclinado hacia delante.',
+      'Empuja hasta extender codos sin bloquear.'
+    ], null, 'strength'),
+    ex('ex-press-hombro-maquina', 'Press de hombro en máquina', 'Hombro', 'Máquina', 'Fuerza', ['gym'], 'press', [
+      'Ajusta el respaldo para que los agarres queden a la altura de las orejas.',
+      'Empuja vertical sin arquear la zona lumbar.',
+      'Baja controlado hasta 90° de flexión.'
+    ], null, 'strength'),
+    ex('ex-elev-laterales-maquina', 'Elevaciones laterales en máquina', 'Hombro', 'Máquina', 'Fuerza', ['gym'], 'press', [
+      'Apoya brazos y ajusta la altura de los cojines.',
+      'Eleva lateralmente liderando con codos.',
+      'Regresa lento sin dejar caer la carga.'
+    ], null, 'strength'),
+    ex('ex-prensa-45', 'Prensa inclinada 45°', 'Pierna', 'Máquina', 'Fuerza', ['gym'], 'squat', [
+      'Ajusta el asiento para mantener espalda y cadera pegadas.',
+      'Baja la plataforma hasta 90° sin despegar glúteos.',
+      'Empuja con toda la planta sin bloquear rodillas.'
+    ], null, 'strength'),
+    ex('ex-prensa-horizontal', 'Prensa horizontal', 'Pierna', 'Máquina', 'Fuerza', ['gym'], 'squat', [
+      'Siéntate con espalda apoyada y pies al ancho de caderas.',
+      'Flexiona rodillas llevando la plataforma hacia ti.',
+      'Empuja controlado sin bloquear al final.'
+    ], null, 'strength'),
+    ex('ex-sentadilla-hack', 'Sentadilla Hack en máquina', 'Pierna', 'Máquina', 'Fuerza', ['gym'], 'squat', [
+      'Apoya espalda y hombros contra la máquina.',
+      'Desciende manteniendo talones y rodillas alineadas.',
+      'Empuja desde toda la planta hasta extender.'
+    ], null, 'strength'),
+    ex('ex-sentadilla-multipower', 'Sentadilla en Multipower (Smith)', 'Pierna', 'Multipower', 'Fuerza', ['gym'], 'squat', [
+      'Coloca la barra sobre trapecios y ajusta altura.',
+      'Desciende con trayectoria vertical y rodillas alineadas.',
+      'Empuja el suelo manteniendo tronco estable.'
+    ], null, 'strength'),
+    ex('ex-curl-femoral-sentado', 'Curl femoral sentado', 'Pierna', 'Máquina', 'Fuerza', ['gym'], 'pull', [
+      'Ajusta el respaldo y coloca tobillos bajo el rodillo.',
+      'Flexiona rodillas llevando el rodillo hacia abajo.',
+      'Controla el retorno sin perder tensión.'
+    ], null, 'strength'),
+    ex('ex-hip-thrust-maquina', 'Hip thrust en máquina', 'Pierna', 'Máquina', 'Fuerza', ['gym'], 'squat', [
+      'Apoya la cadera y ajusta el rodillo sobre la pelvis.',
+      'Extiende cadera apretando glúteos al máximo.',
+      'Regresa controlado sin mover la zona lumbar.'
+    ], null, 'strength'),
+    ex('ex-patada-gluteo-polea', 'Patada de glúteo en polea/máquina', 'Pierna', 'Polea', 'Fuerza', ['gym'], 'squat', [
+      'Ajusta el tobillo al cable y apoya manos en el soporte.',
+      'Extiende una pierna hacia atrás sin inclinar el torso.',
+      'Regresa controlado sin perder la contracción glútea.'
+    ], null, 'strength'),
+    ex('ex-abductor-maquina', 'Abductor en máquina', 'Pierna', 'Máquina', 'Fuerza', ['gym'], 'squat', [
+      'Siéntate con espalda apoyada y rodillas juntas.',
+      'Abre las piernas contra el apoyo de la máquina.',
+      'Regresa lento manteniendo tensión en glúteo.'
+    ], null, 'strength'),
+    ex('ex-aductor-maquina', 'Aductor en máquina', 'Pierna', 'Máquina', 'Fuerza', ['gym'], 'squat', [
+      'Ajusta el asiento y coloca rodillas separadas.',
+      'Cierra las piernas apretando aductores.',
+      'Abre controlado sin perder la posición del tronco.'
+    ], null, 'strength'),
+    ex('ex-gemelos-sentado', 'Gemelos en máquina sentado', 'Pierna', 'Máquina', 'Fuerza', ['gym'], 'squat', [
+      'Apoya antepiés y coloca el rodillo sobre los muslos.',
+      'Baja talones para estirar el gemelo.',
+      'Sube sobre puntas con pausa arriba.'
+    ], null, 'strength'),
+    ex('ex-curl-scott-maquina', 'Curl de bíceps en máquina predicador (Scott)', 'Bíceps', 'Máquina', 'Fuerza', ['gym'], 'pull', [
+      'Apoya tríceps por completo en el pupitre.',
+      'Flexiona sin despegar codos del apoyo.',
+      'Baja controlado hasta estirar casi por completo.'
+    ], null, 'strength'),
+    ex('ex-triceps-maquina', 'Tríceps en máquina', 'Tríceps', 'Máquina', 'Fuerza', ['gym'], 'press', [
+      'Ajusta asiento y agarres con codos pegados.',
+      'Extiende los brazos apretando tríceps.',
+      'Regresa controlado hasta 90°.'
+    ], null, 'strength'),
+    ex('ex-crunch-maquina', 'Crunch abdominal en máquina', 'Core', 'Máquina', 'Fuerza', ['gym'], 'core', [
+      'Ajusta el apoyo y coloca hombros bajo el rodillo.',
+      'Flexiona el tronco llevando costillas hacia pelvis.',
+      'Regresa lento sin estirar por completo.'
+    ], null, 'strength'),
 
     // --- COMBATE (16 nuevos) ---
     ex('ex-saco-combinaciones', 'Saco pesado: combinaciones libres', 'Cardio / Combate', 'Saco', 'Combate', ['box', 'gym'], 'punch', [

@@ -50,7 +50,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=20">
+  <link rel="stylesheet" href="./styles.css?v=22">
 </head>
 <body>
   <div class="bg-fx" aria-hidden="true">
@@ -64,23 +64,16 @@
     <div class="auth-container">
       <div class="auth-brand">
         <div class="brand-mark brand-mark--lg brand-mark--auth" aria-hidden="true">
-          <svg class="auth-logo" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="kronosLogoGradient" x1="13" y1="12" x2="60" y2="62" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#10B981"/>
-                <stop offset="1" stop-color="#06B6D4"/>
-              </linearGradient>
-            </defs>
-            <circle class="auth-logo__arc" cx="36" cy="36" r="29" stroke="url(#kronosLogoGradient)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="133 50" transform="rotate(-42 36 36)"/>
-            <path d="M26 19V53M48 20L28 36L50 53" stroke="url(#kronosLogoGradient)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M12 37H22L27 30L33 45L39 26L44 37H59" stroke="url(#kronosLogoGradient)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="59" cy="37" r="2.5" fill="#06B6D4"/>
+          <svg class="kronos-logo" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="1" y="1" width="70" height="70" rx="18" fill="#0d0d10" stroke="rgba(25,194,166,.38)" stroke-width="2"/>
+            <path d="M22 18V54" stroke="#f4f4f5" stroke-width="6" stroke-linecap="square"/>
+            <path d="M26 36L48 18M26 36L50 54" stroke="#19c2a6" stroke-width="6" stroke-linecap="square" stroke-linejoin="miter"/>
+            <path d="M8 12C23 5 49 5 64 12" stroke="rgba(244,244,245,.12)" stroke-width="2" stroke-linecap="round"/>
           </svg>
         </div>
         <div class="auth-brand__copy">
-          <span class="brand-eyebrow">SISTEMA DE ENTRENAMIENTO · CLOUD</span>
-          <h1 class="auth-brand__title">KRONOS LAB</h1>
-          <p class="auth-brand__subtitle">Entrena con precisión. Supera tus límites.</p>
+          <h1 class="auth-brand__title"><span>KRONOS</span><b>LAB</b></h1>
+          <p class="auth-brand__subtitle">Entrenamiento basado en datos</p>
         </div>
       </div>
 
@@ -100,7 +93,10 @@
           </div>
           <div class="form-group">
             <label class="form-label" for="loginPassword">Contraseña</label>
-            <input id="loginPassword" class="input-field" type="password" placeholder="••••••••" required minlength="6" autocomplete="current-password">
+            <div class="password-field">
+              <input id="loginPassword" class="input-field" type="password" placeholder="••••••••" required minlength="6" autocomplete="current-password">
+              <button class="password-toggle" type="button" data-password-toggle="loginPassword" aria-label="Mostrar contraseña" aria-controls="loginPassword">Mostrar</button>
+            </div>
           </div>
           <button id="loginSubmitBtn" class="btn btn-primary btn-block" type="submit">Entrar a KRONOS LAB</button>
         </form>
@@ -115,7 +111,10 @@
             </div>
             <div class="form-group">
               <label class="form-label" for="regPassword">Contraseña * (mín. 6)</label>
-              <input id="regPassword" class="input-field" type="password" placeholder="••••••" required minlength="6" autocomplete="new-password">
+              <div class="password-field">
+                <input id="regPassword" class="input-field" type="password" placeholder="••••••" required minlength="6" autocomplete="new-password">
+                <button class="password-toggle" type="button" data-password-toggle="regPassword" aria-label="Mostrar contraseña" aria-controls="regPassword">Mostrar</button>
+              </div>
             </div>
           </div>
 
@@ -228,6 +227,7 @@
           <button id="registerSubmitBtn" class="btn btn-primary btn-block" type="submit">Crear cuenta y comenzar</button>
         </form>
       </div>
+      <p class="auth-microcopy">Fuerza · Cardio · Progreso</p>
     </div>
   </div>
 
@@ -235,9 +235,16 @@
     <!-- Top App Bar -->
     <header class="top-bar">
       <div class="top-bar__left">
-        <div class="brand-mark" aria-hidden="true">K</div>
+        <div class="brand-mark" aria-hidden="true">
+          <svg class="kronos-logo" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="1" y="1" width="70" height="70" rx="18" fill="#0d0d10" stroke="rgba(25,194,166,.38)" stroke-width="2"/>
+            <path d="M22 18V54" stroke="#f4f4f5" stroke-width="6" stroke-linecap="square"/>
+            <path d="M26 36L48 18M26 36L50 54" stroke="#19c2a6" stroke-width="6" stroke-linecap="square" stroke-linejoin="miter"/>
+            <path d="M8 12C23 5 49 5 64 12" stroke="rgba(244,244,245,.12)" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
         <div>
-          <span class="brand-eyebrow">KRONOS LAB</span>
+          <span class="brand-eyebrow"><span>KRONOS</span><b>LAB</b></span>
           <h1 id="headerTitle" class="top-bar__title">Inicio</h1>
         </div>
       </div>
@@ -590,7 +597,7 @@
   <!-- TOAST -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <script src="./data/exercises.js?v=12"></script>
-  <script src="./app.js?v=26"></script>
+  <script src="./data/exercises.js?v=13"></script>
+  <script src="./app.js?v=28"></script>
 </body>
 </html>
