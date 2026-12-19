@@ -166,7 +166,13 @@
   function exerciseMediaHtml(exercise, className, frame) {
     const primary = exercise && exercise.primaryMuscle ? exercise.primaryMuscle : 'core';
     const secondary = exercise && exercise.secondaryMuscles ? exercise.secondaryMuscles : [];
-    const markup = renderMuscleMap(primary, secondary, true);
+    let markup;
+    try {
+      markup = renderMuscleMap(primary, secondary, true);
+    } catch (error) {
+      console.error('[KRONOS picker]', error);
+      markup = '<div class="muscle-map muscle-map--mini" aria-label="Mapa muscular no disponible"><span class="muscle-map__fallback">MAPA</span></div>';
+    }
     window.setTimeout(() => hydrateMuscleMaps(), 0);
     return markup;
   }
@@ -1548,13 +1554,53 @@
     $('#modalBackdrop').classList.add('hidden');
   }
 
+  function normalizeSearchText(value) {
+    return String(value == null ? '' : value)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  function exerciseSearchTerms(query) {
+    const normalized = normalizeSearchText(query);
+    if (!normalized) return [''];
+    const aliases = [
+      ['ergometro', 'maquina de cardio'],
+      ['ergometros', 'maquinas de cardio'],
+      ['maquina de cardio', 'ergometro'],
+      ['maquinas de cardio', 'ergometros'],
+      ['caminar', 'caminata'],
+      ['caminata', 'caminar'],
+      ['caminar', 'walking'],
+      ['caminata', 'walk'],
+      ['boxeo', 'combate'],
+      ['combate', 'boxeo'],
+      ['kickboxing', 'combate']
+    ];
+    const terms = [normalized];
+    aliases.forEach(([source, target]) => {
+      if (normalized.includes(source)) terms.push(normalized.replace(source, target));
+    });
+    return Array.from(new Set(terms));
+  }
+
   function filteredExercises(query, discipline, injuries, applyInjuries) {
-    const normalized = query.trim().toLowerCase();
+    const searchTerms = exerciseSearchTerms(query);
     return state.exercises.filter((exercise) => {
-      const matchesDiscipline = !discipline || exercise.discipline === discipline ||
+      const matchesDiscipline = !discipline || discipline === 'all' || exercise.discipline === discipline ||
         (discipline === 'Fuerza / Hipertrofia' && exercise.discipline === 'Fuerza');
-      const searchable = `${exercise.name} ${exercise.muscle} ${exercise.equipment} ${exercise.discipline}`.toLowerCase();
-      return matchesDiscipline && (!normalized || searchable.includes(normalized)) &&
+      const searchable = normalizeSearchText([
+        exercise.name,
+        exercise.muscle,
+        exercise.primaryMuscle,
+        Array.isArray(exercise.secondaryMuscles) ? exercise.secondaryMuscles.join(' ') : exercise.secondaryMuscles,
+        exercise.equipment,
+        exercise.discipline,
+        exercise.cardioMode,
+        exercise.cardioSubmode
+      ].join(' '));
+      return matchesDiscipline && searchTerms.some((term) => !term || searchable.includes(term)) &&
         (applyInjuries === false || !isInjuryRestricted(exercise, injuries));
     });
   }
@@ -1852,9 +1898,9 @@
     state.routineDraft = draft;
     let mode = 'manual';
     let search = '';
-    let disciplineFilter = '';
+    let disciplineFilter = 'all';
     let equipmentFilter = '';
-    let muscleFilter = '';
+    let muscleFilter = 'todos';
     let coachRationale = '';
     let coachSummary = '';
 
@@ -1895,10 +1941,11 @@
           : 'Todo listo: se generará una rutina solo al pulsar el botón final.';
       }
 
-      const selected = new Set(draft.exercises.map((item) => item.exerciseId));
+      const selected = new Set((Array.isArray(draft.exercises) ? draft.exercises : [])
+        .map((item) => item.exerciseId));
       const catalog = filteredExercises(search, disciplineFilter, [], false)
         .filter((exercise) => (!equipmentFilter || exercise.equipment === equipmentFilter) &&
-          (!muscleFilter || exercise.muscle === muscleFilter));
+          (muscleFilter === 'todos' || exercise.muscle === muscleFilter));
       const allHtml = catalog.map((exercise) => exerciseRow(exercise, selected)).join('');
       const recentHtml = recentExerciseIds()
         .map((id) => state.exercises.find((exercise) => exercise.id === id))
@@ -1919,10 +1966,12 @@
         <div class="form-group"><label class="form-label" for="exerciseSearch">Catálogo de ejercicios</label><input id="exerciseSearch" class="input-field" type="search" value="${escapeHtml(search)}" placeholder="Buscar por ejercicio, grupo o equipo"></div>
         <div class="selector-filter-row">
           <select id="equipmentFilter" class="input-field select-field"><option value="">Todo el Equipamiento</option>${Array.from(new Set(state.exercises.map((item) => item.equipment))).sort().map((item) => `<option ${equipmentFilter === item ? 'selected' : ''}>${escapeHtml(item)}</option>`).join('')}</select>
-          <select id="muscleFilter" class="input-field select-field"><option value="">Todos los Músculos</option>${DEFAULTS.MUSCLE_GROUPS.map((item) => `<option ${muscleFilter === item ? 'selected' : ''}>${escapeHtml(item)}</option>`).join('')}</select>
+          <select id="muscleFilter" class="input-field select-field"><option value="todos" ${muscleFilter === 'todos' ? 'selected' : ''}>Todos los Músculos</option>${DEFAULTS.MUSCLE_GROUPS.map((item) => `<option ${muscleFilter === item ? 'selected' : ''}>${escapeHtml(item)}</option>`).join('')}</select>
         </div>
         <h4 class="section-title">Ejercicios Recientes</h4><div class="card-stack">${recentHtml || '<div class="empty-state">Aún no hay ejercicios recientes.</div>'}</div>
-        <details style="margin-top:12px"><summary class="form-label">Catálogo completo (${catalog.length})</summary><div class="card-stack">${allHtml || '<div class="empty-state">No hay resultados.</div>'}</div></details>
+        <details open style="margin-top:12px"><summary class="form-label">Catálogo completo (${catalog.length})</summary><div class="card-stack">${allHtml || (state.exercises.length
+          ? '<div class="empty-state">No se encontraron ejercicios</div><button id="clearExerciseFilters" class="btn-link" type="button">Limpiar búsqueda y filtros</button>'
+          : '<div class="empty-state">El catálogo no está disponible.</div>')}</div></details>
         <h4 class="section-title">Seleccionados (${draft.exercises.length})</h4>
         <div class="card-stack">${draft.exercises.map((item) => `<div class="picker-item"><span>${escapeHtml(exerciseName(item.exerciseId))}</span><button class="icon-btn" type="button" data-remove-exercise="${escapeHtml(item.exerciseId)}" aria-label="Quitar">×</button></div>`).join('') || '<div class="empty-state">Añade ejercicios para guardar la rutina.</div>'}
       `, `<button id="cancelRoutineBtn" class="btn btn-secondary" type="button">Cancelar</button><button id="saveRoutineBtn" class="btn btn-primary" type="button">Guardar rutina</button>`, () => {
@@ -1964,6 +2013,14 @@
           renderEditor();
           $('#exerciseSearch').focus();
           $('#exerciseSearch').setSelectionRange(position, position);
+        });
+        const clearFilters = $('#clearExerciseFilters');
+        if (clearFilters) clearFilters.addEventListener('click', () => {
+          search = '';
+          disciplineFilter = 'all';
+          equipmentFilter = '';
+          muscleFilter = 'todos';
+          renderEditor();
         });
         $$('#modalBody [data-add-exercise]').forEach((button) => button.addEventListener('click', () => {
           const exercise = state.exercises.find((item) => item.id === button.dataset.addExercise);
