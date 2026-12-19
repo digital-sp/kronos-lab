@@ -264,7 +264,7 @@ window.KRONOS_DEFAULTS = (function () {
       'Desciende las mancuernas con codos a 45° respecto al torso.',
       'Sube juntando ligeramente arriba sin chocarlas.'
     ]),
-    ex('ex-peck-deck', 'Aperturas en máquina (Peck Deck)', 'Pecho', 'Máquina', 'Fuerza', ['gym'], 'press', [
+    ex('ex-peck-deck', 'Aperturas en máquina (Pec Deck)', 'Pecho', 'Máquina', 'Fuerza', ['gym'], 'press', [
       'Alinea los agarres a la altura media del pecho.',
       'Abre controlando el estiramiento sin perder tensión.',
       'Cierra apretando el pectoral 1 segundo.'
@@ -299,7 +299,7 @@ window.KRONOS_DEFAULTS = (function () {
       'Siéntate erguido con rodillas ligeramente flexionadas.',
       'Tira hacia el abdomen manteniendo hombros abajo.',
       'Extiende brazos controlando sin balancear.'
-    ]),
+    ], null, 'strength'),
     ex('ex-dominadas', 'Dominadas pronas', 'Espalda', 'Peso corporal', 'Fuerza', ['gym', 'box', 'home', 'park'], 'pull', [
       'Cuelga con agarre firme y activa las escápulas.',
       'Sube hasta pasar la barbilla por encima de la barra.',

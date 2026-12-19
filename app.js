@@ -1296,6 +1296,36 @@
     try { day = Object.assign(day, JSON.parse(localStorage.getItem(storageKey) || '{}')); } catch { localStorage.removeItem(storageKey); }
     day.meals = Array.isArray(day.meals) ? day.meals : [];
     day.water = Number(day.water) || 0;
+    const createMealId = () => {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+      return `meal-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    };
+    const mealIds = new Set();
+    day.meals = day.meals.map((meal, index) => {
+      let id = String(meal && meal.id || '');
+      if (!id || mealIds.has(id)) id = `legacy-${index}-${createMealId()}`;
+      mealIds.add(id);
+      return {
+        id,
+        name: String(meal && meal.name || ''),
+        calories: Number(meal && meal.calories) || 0,
+        protein: Number(meal && meal.protein) || 0,
+        carbs: Number(meal && meal.carbs) || 0,
+        fat: Number(meal && meal.fat) || 0
+      };
+    });
+    const totals = day.meals.reduce((sum, meal) => ({
+      calories: sum.calories + meal.calories,
+      protein: sum.protein + meal.protein,
+      carbs: sum.carbs + meal.carbs,
+      fat: sum.fat + meal.fat
+    }), { calories: 0, protein: 0, carbs: 0, fat: 0 });
+    const progress = (value, target) => Math.min(100, Math.round((target ? value / target : 0) * 100));
+    const progressRow = (label, value, target, unit) => `
+      <div class="nutrition-progress">
+        <div class="adherence-bar-head"><span>${escapeHtml(label)}</span><strong>${value} / ${target}${unit}</strong></div>
+        <div class="progress-track"><div class="progress-fill" style="width:${progress(value, target)}%"></div></div>
+      </div>`;
     section.innerHTML = `
       <div class="glass-card nutrition-hero">
         <span class="eyebrow">Objetivos diarios calculados</span>
@@ -1305,15 +1335,26 @@
           <div><strong>${carbs} g</strong><span>Carbohidratos</span></div>
           <div><strong>${fat} g</strong><span>Grasas</span></div>
         </div>
+        <div class="nutrition-progress-list">
+          ${progressRow('Calorías', totals.calories, calories, ' kcal')}
+          ${progressRow('Proteína', totals.protein, protein, ' g')}
+          ${progressRow('Carbohidratos', totals.carbs, carbs, ' g')}
+          ${progressRow('Grasas', totals.fat, fat, ' g')}
+        </div>
       </div>
       <div class="glass-card">
         <h3 class="card-title">Registro rápido de comidas</h3>
         <div class="form-grid-2">
           <input id="mealNameInput" class="input-field" placeholder="Comida o alimento">
           <input id="mealCaloriesInput" class="input-field" type="number" min="0" placeholder="kcal">
+          <input id="mealProteinInput" class="input-field" type="number" min="0" step="0.1" placeholder="Proteína (g)">
+          <input id="mealCarbsInput" class="input-field" type="number" min="0" step="0.1" placeholder="Carbohidratos (g)">
+          <input id="mealFatInput" class="input-field" type="number" min="0" step="0.1" placeholder="Grasas (g)">
         </div>
         <button id="addMealBtn" class="btn btn-primary btn-block" type="button">Añadir comida</button>
-        <div id="mealList" class="card-stack">${day.meals.length ? day.meals.map((meal) => `<div class="picker-item"><span>${escapeHtml(meal.name)}</span><strong>${meal.calories} kcal</strong></div>`).join('') : '<div class="empty-state">Sin comidas registradas hoy.</div>'}</div>
+        <div id="mealList" class="card-stack">${day.meals.length ? day.meals.map((meal) =>
+          `<div class="meal-row" data-meal-id="${escapeHtml(meal.id)}"><div><div class="meal-row__title">${escapeHtml(meal.name)}</div><div class="meal-row__desc">${meal.calories} kcal · P ${meal.protein} g · C ${meal.carbs} g · G ${meal.fat} g</div></div><button class="meal-row__delete" type="button" data-delete-meal="${escapeHtml(meal.id)}" aria-label="Eliminar alimento" title="Eliminar alimento">×</button></div>`
+        ).join('') : '<div class="empty-state">Sin comidas registradas hoy.</div>'}</div>
       </div>
       <div class="glass-card">
         <h3 class="card-title">Hidratación</h3>
@@ -1339,7 +1380,16 @@
         <div id="coachMealResult" class="coach-meal-result hidden"></div>
       </div>`;
 
-    const persist = () => localStorage.setItem(storageKey, JSON.stringify(day));
+    const persist = (nextDay) => {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(nextDay));
+        return true;
+      } catch (error) {
+        console.error('[KRONOS diet]', error);
+        showToast('No se pudo guardar el cambio en Dieta.');
+        return false;
+      }
+    };
     $('#addMealBtn').addEventListener('click', () => {
       const name = $('#mealNameInput').value.trim();
       const caloriesValue = Number($('#mealCaloriesInput').value) || 0;
@@ -1347,18 +1397,42 @@
         showToast('Introduce una comida y calorías válidas.');
         return;
       }
-      day.meals.push({ name, calories: caloriesValue });
-      persist();
+      const nextDay = Object.assign({}, day, {
+        meals: day.meals.concat([{
+          id: createMealId(),
+          name,
+          calories: caloriesValue,
+          protein: Number($('#mealProteinInput').value) || 0,
+          carbs: Number($('#mealCarbsInput').value) || 0,
+          fat: Number($('#mealFatInput').value) || 0
+        }])
+      });
+      if (!persist(nextDay)) return;
+      day = nextDay;
       renderNutrition();
+    });
+    $('#mealList').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-delete-meal]');
+      if (!button) return;
+      const id = String(button.dataset.deleteMeal);
+      const meal = day.meals.find((item) => String(item.id) === id);
+      if (!meal || !window.confirm(`¿Eliminar "${meal.name}"?`)) return;
+      const nextDay = Object.assign({}, day, {
+        meals: day.meals.filter((item) => String(item.id) !== id)
+      });
+      if (!persist(nextDay)) return;
+      day = nextDay;
+      renderNutrition();
+      showToast('Alimento eliminado.', 'success');
     });
     $('#addWaterBtn').addEventListener('click', () => {
       day.water = Math.min(20, (day.water || 0) + 1);
-      persist();
+      persist(day);
       renderNutrition();
     });
     $('#resetWaterBtn').addEventListener('click', () => {
       day.water = 0;
-      persist();
+      persist(day);
       renderNutrition();
     });
 
@@ -1580,25 +1654,7 @@
 
   function exerciseSearchTerms(query) {
     const normalized = normalizeSearchText(query);
-    if (!normalized) return [''];
-    const aliases = [
-      ['ergometro', 'maquina de cardio'],
-      ['ergometros', 'maquinas de cardio'],
-      ['maquina de cardio', 'ergometro'],
-      ['maquinas de cardio', 'ergometros'],
-      ['caminar', 'caminata'],
-      ['caminata', 'caminar'],
-      ['caminar', 'walking'],
-      ['caminata', 'walk'],
-      ['boxeo', 'combate'],
-      ['combate', 'boxeo'],
-      ['kickboxing', 'combate']
-    ];
-    const terms = [normalized];
-    aliases.forEach(([source, target]) => {
-      if (normalized.includes(source)) terms.push(normalized.replace(source, target));
-    });
-    return Array.from(new Set(terms));
+    return normalized ? normalized.split(/\s+/).filter(Boolean) : [];
   }
 
   function exerciseDisciplineKey(exercise) {
@@ -1619,7 +1675,7 @@
     const labels = {
       all: 'Todas',
       cardio: 'Cardio (todas las ramas)',
-      fuerza: 'Fuerza',
+      fuerza: 'Fuerza / Hipertrofia',
       combate: 'Combate',
       funcional: 'Funcional',
       caminar: 'Caminar',
@@ -1634,7 +1690,7 @@
   function selectorDisciplineOptions() {
     return [
       ['all', 'Todas'],
-      ['fuerza', 'Fuerza'],
+      ['fuerza', 'Fuerza / Hipertrofia'],
       ['combate', 'Combate'],
       ['funcional', 'Funcional'],
       ['cardio', 'Cardio (todas las ramas)'],
@@ -1667,10 +1723,11 @@
         Array.isArray(exercise.secondaryMuscles) ? exercise.secondaryMuscles.join(' ') : exercise.secondaryMuscles,
         exercise.equipment,
         exercise.discipline,
+        Array.isArray(exercise.disciplineAliases) ? exercise.disciplineAliases.join(' ') : '',
         exercise.cardioMode,
         exercise.cardioSubmode
       ].join(' '));
-      return matchesDiscipline && searchTerms.some((term) => !term || searchable.includes(term)) &&
+      return matchesDiscipline && searchTerms.every((term) => searchable.includes(term)) &&
         (applyInjuries === false || !isInjuryRestricted(exercise, injuries));
     });
   }
@@ -2162,11 +2219,18 @@
           renderCatalogResults();
         });
         let searchTimer = null;
-        $('#exerciseSearch').addEventListener('input', (event) => {
+        const searchInput = $('#exerciseSearch');
+        const applySearch = (event) => {
+          search = event.target.value;
+          renderCatalogResults();
+        };
+        searchInput.addEventListener('input', (event) => {
           search = event.target.value;
           window.clearTimeout(searchTimer);
           searchTimer = window.setTimeout(renderCatalogResults, 100);
         });
+        searchInput.addEventListener('change', applySearch);
+        searchInput.addEventListener('search', applySearch);
         const results = $('#exerciseCatalogResults');
         if (results) results.addEventListener('click', (event) => {
           const info = event.target.closest('[data-info-exercise]');

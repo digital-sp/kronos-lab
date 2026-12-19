@@ -1054,6 +1054,35 @@ button {
   color: var(--text-secondary);
 }
 
+.nutrition-progress-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.nutrition-progress {
+  display: grid;
+  gap: 5px;
+}
+
+.meal-row__delete {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.meal-row__delete:hover,
+.meal-row__delete:focus-visible {
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, .45);
+}
+
 /* Search & Filters */
 .exercises-toolbar {
   display: flex;
